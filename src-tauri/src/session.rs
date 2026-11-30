@@ -357,6 +357,34 @@ fn has_flag(tokens: &[String], name: &str) -> bool {
         .any(|t| t == name || t.starts_with(&format!("{name}=")))
 }
 
+// ── 设备屏幕电源开关（额外会话不接管，issue #155） ──────────────
+
+/// 直接改变设备屏幕电源、且在退出时带「恢复/关闭」副作用的开关。
+///
+/// 屏幕的熄灭与点亮只由该设备的第一条会话决定：额外窗口若继承它们，退出时会点亮
+/// 主屏或关闭主屏，与仍在运行的主会话互相干扰（design D2）。
+const DEVICE_POWER_FLAGS: [&str; 2] = ["--turn-screen-off", "--power-off-on-close"];
+
+/// 剔除设备屏幕电源开关，同时兼容 `--flag` 与 `--flag=value` 两种写法。
+fn strip_device_power_flags(args: Vec<String>) -> Vec<String> {
+    args.into_iter()
+        .filter(|arg| {
+            !DEVICE_POWER_FLAGS
+                .iter()
+                .any(|name| arg == name || arg.starts_with(&format!("{name}=")))
+        })
+        .collect()
+}
+
+/// 额外会话（同设备已有运行中会话、且允许并存）不下发设备电源开关；首条会话原样返回。
+fn strip_power_flags_for_extra_session(args: Vec<String>, extra_session: bool) -> Vec<String> {
+    if extra_session {
+        strip_device_power_flags(args)
+    } else {
+        args
+    }
+}
+
 /// 取长选项的整数值（`--name=800` / `--name 800`）；未出现或不可解析时为 `None`。
 fn int_flag(tokens: &[String], name: &str) -> Option<i32> {
     let prefix = format!("{name}=");
@@ -1389,7 +1417,7 @@ pub(crate) struct StartOutcome {
 pub(crate) fn start_session(
     app: &AppHandle,
     device: &Device,
-    args: Vec<String>,
+    mut args: Vec<String>,
     allow_existing: bool,
 ) -> Result<StartOutcome, UserError> {
     let state = app.state::<AppState>();
@@ -1409,6 +1437,12 @@ pub(crate) fn start_session(
     if existing.is_some() && !allow_existing {
         return Err(UserError::new(codes::SESSION_ALREADY_RUNNING));
     }
+    // 设备屏幕电源只由该设备的第一条会话持有：额外窗口（已有运行中会话 + 允许并存）
+    // 若继承这两个开关，退出时会点亮主屏或关闭主屏，与主会话互相干扰（issue #155，design D1/D2）。
+    let extra_session = existing.is_some() && allow_existing;
+    let original_arg_count = args.len();
+    args = strip_power_flags_for_extra_session(args, extra_session);
+    let stripped_power_flags = args.len() != original_arg_count;
     // 状态判定以**后端**为准（tasks 9.2），不依赖前端的筛选。
     match device::status_of_device(&state, &device.id).as_deref() {
         // 缓存显示在线不等于 adb 里真的在：启动前复核一次（一次本地查询，不创建子进程）。
@@ -1507,6 +1541,12 @@ pub(crate) fn start_session(
     // 启动行含实际下发的**完整命令**：自动排列写入的 `--window-x` / `--window-y`（以及用户自己
     // 指定的那两个 flag）都在命令里，故窗口位置不必另写一段 —— 命令本身就是可复现的全部现场。
     record.push_log(format!("[会话启动] pid={pid} 命令：{}", record.command));
+    if stripped_power_flags {
+        // 额外窗口不再接管屏幕电源，日志里点名，便于对照主窗口的亮灭行为（design D4）。
+        record.push_log(
+            "[会话启动] 额外窗口已去除设备电源开关（--turn-screen-off / --power-off-on-close）",
+        );
+    }
     if !plan.arranged {
         let why = match plan.opt_out {
             Some(ArrangeSkipReason::Platform) => {
@@ -2301,6 +2341,58 @@ mod tests {
             session_argv("mi10:5555", &["--window-x=100".to_string()], &opted),
             vec!["-s", "mi10:5555", "--window-x=100"]
         );
+    }
+
+    // ── 额外会话不接管设备屏幕电源（issue #155） ────────────────
+
+    #[test]
+    fn device_power_flags_are_stripped_in_both_forms() {
+        let args = vec![
+            "--max-fps=30".to_string(),
+            "--turn-screen-off".to_string(),
+            "--turn-screen-off=true".to_string(),
+            "--power-off-on-close".to_string(),
+            "--power-off-on-close=true".to_string(),
+        ];
+        assert_eq!(
+            strip_device_power_flags(args),
+            vec!["--max-fps=30".to_string()]
+        );
+    }
+
+    #[test]
+    fn args_without_device_power_flags_are_untouched() {
+        let args = vec!["--max-fps=30".to_string(), "--stay-awake".to_string()];
+        assert_eq!(strip_device_power_flags(args.clone()), args);
+    }
+
+    #[test]
+    fn first_session_keeps_device_power_flags() {
+        let args = vec![
+            "--turn-screen-off".to_string(),
+            "--power-off-on-close".to_string(),
+        ];
+        // 首条会话不剥离：设备屏幕电源仍由它持有。
+        assert_eq!(
+            strip_power_flags_for_extra_session(args.clone(), false),
+            args
+        );
+        // 额外会话才剥离。
+        assert!(strip_power_flags_for_extra_session(args, true).is_empty());
+    }
+
+    #[test]
+    fn stripped_args_stay_out_of_the_session_command() {
+        let args = strip_device_power_flags(vec![
+            "--max-fps=30".to_string(),
+            "--turn-screen-off".to_string(),
+            "--power-off-on-close".to_string(),
+        ]);
+        let plan = plan_arrangement(&set(&[]), &area(), &args, FrameInsets::default(), None);
+        let command = command_line(&session_argv("mi10:5555", &args, &plan));
+        assert!(command.contains("--max-fps=30"));
+        assert!(!command.contains("--turn-screen-off"));
+        assert!(!command.contains("--power-off-on-close"));
     }
 
     #[test]
