@@ -7,8 +7,8 @@
 //!
 //! 打开方式：
 //! - 「新窗口打开」走 `session::start_session(..., allow_existing = true)`，用该设备生效参数
-//!   再起一条 scrcpy，并临时追加 `--start-app=<包名>`；不写配置。该设备已有镜像主屏的会话时，
-//!   本次改用独立虚拟显示器，见 `isolate_shared_main_display`。
+//!   再起一条 scrcpy，并临时追加 `--start-app=<包名>`；不写配置。镜像主屏时默认改用独立
+//!   虚拟显示器（偏好「启动应用默认使用虚拟窗口」开启），见 `apply_virtual_display`。
 //! - 「打开」（当前窗口）在该设备已有窗口时用 adb 在设备侧启动应用；没有窗口时按新窗口路径
 //!   启动一条。虚拟显示器无法从外部定位，降级为新窗口；摄像头 / 无窗口会话改为设备侧启动
 //!   并提示当前会话不显示设备屏幕。
@@ -55,6 +55,13 @@ pub struct OpenAppRequest {
     /// `newWindow` / `currentWindow`
     pub mode: String,
     pub args: Vec<String>,
+    /// 「启动应用默认使用虚拟窗口」：镜像主屏时是否以 `--new-display` 启动。
+    #[serde(default = "default_virtual_display")]
+    pub virtual_display: bool,
+}
+
+fn default_virtual_display() -> bool {
+    true
 }
 
 #[derive(Serialize, Debug)]
@@ -176,31 +183,64 @@ fn open_blocking(app: &AppHandle, request: OpenAppRequest) -> Result<OpenAppResu
         .into_iter()
         .map(|r| r.args)
         .collect();
-    let args = isolate_shared_main_display(args, &existing);
+    let (args, virtual_reason) =
+        apply_virtual_display(args, &existing, request.virtual_display);
+    if let Some(reason) = virtual_reason {
+        logger::info(
+            "apps",
+            format!(
+                "应用「{}」在独立虚拟显示器打开（{}）",
+                package,
+                match reason {
+                    VirtualReason::Preference => "偏好：启动应用默认使用虚拟窗口",
+                    VirtualReason::SharedMain => "与已有镜像主屏会话并存",
+                }
+            ),
+        );
+    }
     let started = session::start_session(app, &device, args, true)?;
     finish(app, started, true, None)
 }
 
-/// 「新窗口打开」与已有窗口镜像同一块物理主屏时，本次改用独立虚拟显示器。
+/// 「新窗口打开」改用虚拟显示器的原因（用于 info 日志）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum VirtualReason {
+    /// 偏好「启动应用默认使用虚拟窗口」开启。
+    Preference,
+    /// 偏好关闭，但已有会话镜像主屏（沿用既有隔离规则）。
+    SharedMain,
+}
+
+/// 「新窗口打开」的显示目标判定。
 ///
-/// `--start-app` 会启动到本次镜像的显示上；若仍镜像主屏，设备屏幕会切到该应用，所有
-/// 已开的主屏窗口一起跳屏。换成 `--new-display`（不带取值 = 主屏尺寸与密度）后应用只在
-/// 新窗口里出现。同时剔除 `--no-vd-destroy-content`：保留它会在关闭窗口时把应用移到主屏，
-/// 同样会把已有窗口拽走。
-fn isolate_shared_main_display(args: Vec<String>, existing: &[Vec<String>]) -> Vec<String> {
-    let shares_main = display_choice(&args) == DisplayChoice::Main
-        && existing
-            .iter()
-            .any(|a| display_choice(a) == DisplayChoice::Main);
-    if !shares_main {
-        return args;
+/// 仅在本次显示选择为镜像主屏时介入：偏好开启时无条件改用 `--new-display`；
+/// 偏好关闭时沿用旧规则（与已有镜像主屏会话并存才虚拟化）。
+/// `--no-vd-destroy-content` 只在「与已有主屏会话并存」时剔除：保留它会在关闭窗口时把应用
+/// 移到主屏，从而带走已开的主屏窗口；无并存时它是用户显式要求的关闭保留行为。
+fn apply_virtual_display(
+    args: Vec<String>,
+    existing: &[Vec<String>],
+    default_virtual: bool,
+) -> (Vec<String>, Option<VirtualReason>) {
+    if display_choice(&args) != DisplayChoice::Main {
+        return (args, None);
     }
-    let mut out: Vec<String> = args
-        .into_iter()
-        .filter(|a| a != "--no-vd-destroy-content")
-        .collect();
+    let shares_main = existing
+        .iter()
+        .any(|a| display_choice(a) == DisplayChoice::Main);
+    let reason = if default_virtual {
+        VirtualReason::Preference
+    } else if shares_main {
+        VirtualReason::SharedMain
+    } else {
+        return (args, None);
+    };
+    let mut out = args;
+    if shares_main {
+        out.retain(|a| a != "--no-vd-destroy-content");
+    }
     out.push("--new-display".to_string());
-    out
+    (out, Some(reason))
 }
 
 fn finish(
@@ -743,15 +783,44 @@ mod tests {
     }
 
     #[test]
-    fn isolates_new_window_when_main_display_already_mirrored() {
-        let out = isolate_shared_main_display(
+    fn preference_on_virtualizes_even_without_running_sessions() {
+        let main = vec!["--start-app=com.example".to_string()];
+        let (out, reason) = apply_virtual_display(main, &[], true);
+        assert_eq!(
+            out,
             vec![
-                "--no-audio".to_string(),
+                "--start-app=com.example".to_string(),
+                "--new-display".to_string()
+            ]
+        );
+        assert_eq!(reason, Some(VirtualReason::Preference));
+
+        // 没有主屏会话并存时保留用户显式要求的「关闭保留内容」。
+        let keep = vec![
+            "--no-vd-destroy-content".to_string(),
+            "--start-app=com.example".to_string(),
+        ];
+        let (out, _) = apply_virtual_display(keep, &[], true);
+        assert_eq!(
+            out,
+            vec![
                 "--no-vd-destroy-content".to_string(),
                 "--start-app=com.example".to_string(),
-            ],
-            &[vec!["--max-fps=30".to_string()]],
+                "--new-display".to_string()
+            ]
         );
+    }
+
+    #[test]
+    fn shared_main_display_virtualizes_and_strips_destroy_content() {
+        let args = vec![
+            "--no-audio".to_string(),
+            "--no-vd-destroy-content".to_string(),
+            "--start-app=com.example".to_string(),
+        ];
+        let existing = [vec!["--max-fps=30".to_string()]];
+
+        let (out, reason) = apply_virtual_display(args, &existing, true);
         assert_eq!(
             out,
             vec![
@@ -760,34 +829,74 @@ mod tests {
                 "--new-display".to_string()
             ]
         );
+        assert_eq!(reason, Some(VirtualReason::Preference));
+
+        // 偏好关闭时维持旧规则：与已有主屏会话并存才虚拟化并剔除保留内容。
+        let (out, reason) = apply_virtual_display(
+            vec![
+                "--no-vd-destroy-content".to_string(),
+                "--start-app=com.example".to_string(),
+            ],
+            &existing,
+            false,
+        );
+        assert_eq!(
+            out,
+            vec![
+                "--start-app=com.example".to_string(),
+                "--new-display".to_string()
+            ]
+        );
+        assert_eq!(reason, Some(VirtualReason::SharedMain));
     }
 
     #[test]
-    fn keeps_new_window_args_without_shared_main_display() {
+    fn preference_off_keeps_args_without_shared_main_display() {
         let main = vec!["--start-app=com.example".to_string()];
-        // 没有已有会话：新窗口本身就是第一条会话，照旧镜像主屏。
-        assert_eq!(isolate_shared_main_display(main.clone(), &[]), main);
+        // 没有已有会话：偏好关闭时照旧镜像主屏。
+        assert_eq!(apply_virtual_display(main.clone(), &[], false), (main.clone(), None));
         // 已有会话镜像的不是主屏：互不干扰。
         assert_eq!(
-            isolate_shared_main_display(main.clone(), &[vec!["--display-id=2".to_string()]]),
-            main
+            apply_virtual_display(main.clone(), &[vec!["--display-id=2".to_string()]], false),
+            (main.clone(), None)
         );
         assert_eq!(
-            isolate_shared_main_display(
+            apply_virtual_display(
                 main.clone(),
-                &[vec!["--new-display".to_string()], vec!["--no-window".to_string()]]
+                &[vec!["--new-display".to_string()], vec!["--no-window".to_string()]],
+                false
             ),
-            main
+            (main, None)
         );
-        // 本次本就是虚拟显示器：每次都会新建一块，无需改。
-        let virtual_args = vec![
-            "--new-display=1920x1080".to_string(),
-            "--start-app=com.example".to_string(),
+    }
+
+    #[test]
+    fn explicit_display_choices_are_not_rewritten() {
+        let cases = vec![
+            vec![
+                "--new-display=1920x1080".to_string(),
+                "--start-app=com.example".to_string(),
+            ],
+            vec![
+                "--new-display".to_string(),
+                "--flex-display".to_string(),
+                "--start-app=com.example".to_string(),
+            ],
+            vec![
+                "--display-id=2".to_string(),
+                "--start-app=com.example".to_string(),
+            ],
+            vec![
+                "--video-source=camera".to_string(),
+                "--start-app=com.example".to_string(),
+            ],
+            vec!["--no-window".to_string(), "--start-app=com.example".to_string()],
         ];
-        assert_eq!(
-            isolate_shared_main_display(virtual_args.clone(), &[vec![]]),
-            virtual_args
-        );
+        for args in cases {
+            let (out, reason) = apply_virtual_display(args.clone(), &[vec![]], true);
+            assert_eq!(out, args, "显式显示选择不应被偏好改写");
+            assert_eq!(reason, None);
+        }
     }
 
     #[test]

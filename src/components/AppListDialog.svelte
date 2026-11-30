@@ -11,14 +11,17 @@
     appListErrors,
     appPins,
     appUsage,
+    config,
     loadDeviceApps,
     openDeviceApp,
     setAppFixed,
+    setVirtualDisplayDefault,
     appSortMode,
     appSortDirections,
     setAppSort,
     type AppSortMode,
   } from '../lib/store';
+  import { DEFAULT_LAUNCHER_PREFS } from '../lib/launcher';
   import { sortAppEntries } from '../lib/appSort';
   import { t, resolvedLang } from '../lib/i18n';
   import { errorTextOf } from '../lib/message';
@@ -39,6 +42,7 @@
     AlertTriangle,
     Pin,
     PinOff,
+    Settings,
   } from 'lucide-svelte';
 
   export let deviceId: string;
@@ -48,6 +52,7 @@
   let expanded = false;
   let keyword = '';
   let sortOpen = false;
+  let launchSettingsOpen = false;
   let sortActive = 0;
   let sortEl: HTMLDivElement;
   let sortTrigger: HTMLButtonElement;
@@ -88,6 +93,10 @@
         : $appSortMode === 'name'
           ? $t('appList.sort.name')
           : $t('appList.sort.package');
+  // 启动偏好落在 config.launcher，供「新窗口打开」随请求下发；缺字段按出厂开启。
+  $: virtualDisplayDefault =
+    $config?.launcher?.virtualDisplayDefault ??
+    DEFAULT_LAUNCHER_PREFS.virtualDisplayDefault;
   $: currentDirection = sortOptions.find((o) => o.value === $appSortMode)?.direction ?? null;
 
   $: pinnedSet = new Set($appPins[deviceId] ?? []);
@@ -111,6 +120,10 @@
 
   function toggleFixed(pkg: string): void {
     setAppFixed(deviceId, pkg, !($appPins[deviceId] ?? []).includes(pkg));
+  }
+
+  function toggleVirtualDisplay(e: Event): void {
+    setVirtualDisplayDefault((e.currentTarget as HTMLInputElement).checked);
   }
 
   function chooseSort(mode: AppSortMode): void {
@@ -191,6 +204,11 @@
 
   function onKeydown(e: KeyboardEvent): void {
     if (e.key !== 'Escape') return;
+    // 第三级弹窗先关：Esc 不应连带关掉应用列表。
+    if (launchSettingsOpen) {
+      launchSettingsOpen = false;
+      return;
+    }
     if (sortOpen) {
       sortOpen = false;
       return;
@@ -346,6 +364,18 @@
           <RefreshCw />
           {$t('appList.refresh')}
         </button>
+
+        <button
+          class="btn ghost sm al-settings"
+          type="button"
+          aria-label={$t('appList.launch.settingsTip')}
+          aria-haspopup="dialog"
+          aria-expanded={launchSettingsOpen}
+          use:tip={$t('appList.launch.settingsTip')}
+          on:click={() => (launchSettingsOpen = true)}
+        >
+          <Settings />
+        </button>
       </div>
 
       {#if feedback}
@@ -449,4 +479,48 @@
       </div>
     </div>
   </div>
+
+  {#if launchSettingsOpen}
+    <div class="overlay dp-overlay al-sub-overlay show" transition:fade={DIALOG_FADE}>
+      <div
+        class="overlay-backdrop"
+        role="presentation"
+        use:backdropClose={() => (launchSettingsOpen = false)}
+      />
+      <div
+        class="modal al-sub-modal"
+        transition:dialogScale={DIALOG_SCALE}
+        role="dialog"
+        aria-modal="true"
+        aria-label={$t('appList.launch.title')}
+      >
+        <header class="al-sub-head">
+          <span class="al-sub-title"><Settings /> {$t('appList.launch.title')}</span>
+          <button
+            class="dp-icon-btn"
+            type="button"
+            aria-label={$t('about.close')}
+            on:click={() => (launchSettingsOpen = false)}
+          >
+            <X />
+          </button>
+        </header>
+        <div class="al-sub-body">
+          <div class="toggle">
+            <span class="t-label">{$t('appList.launch.virtualDisplay')}</span>
+            <label class="switch">
+              <input
+                type="checkbox"
+                checked={virtualDisplayDefault}
+                on:change={toggleVirtualDisplay}
+              />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <p class="al-sub-hint">{$t('appList.launch.help1')}</p>
+          <p class="al-sub-hint">{$t('appList.launch.help2')}</p>
+        </div>
+      </div>
+    </div>
+  {/if}
 </div>

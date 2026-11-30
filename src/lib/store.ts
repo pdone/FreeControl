@@ -44,6 +44,7 @@ import {
   type AppUsage,
 } from './appActivity';
 import { decideCloseAction } from './closeAction';
+import { DEFAULT_LAUNCHER_PREFS, launcherOf, withVirtualDisplayDefault } from './launcher';
 import { sortDevices } from './deviceSort';
 import { acceptStatusSequence, reduceDeviceList } from './deviceSnapshot';
 import {
@@ -409,6 +410,17 @@ export function setAutoUpdate(autoCheck: boolean): void {
 export function setUpdateFrequency(frequency: UpdateFrequency): void {
   config.update((c) =>
     c ? { ...c, update: { ...updateOf(c), frequency } } : c,
+  );
+  scheduleSave();
+}
+
+/**
+ * 应用启动偏好（应用列表「应用启动」弹窗）：改 `config.launcher`，下次「新窗口打开」生效，去抖落盘。
+ * 不碰 `defaults.*` —— 它不是 scrcpy 参数。
+ */
+export function setVirtualDisplayDefault(virtualDisplayDefault: boolean): void {
+  config.update((c) =>
+    c ? withVirtualDisplayDefault(c, virtualDisplayDefault) : c,
   );
   scheduleSave();
 }
@@ -1037,6 +1049,7 @@ export async function openDeviceApp(
     packageName,
     mode,
     args: argsForDevice(deviceId),
+    virtualDisplay: launcherOf(get(config)).virtualDisplayDefault,
   });
   // 打开成功才记账；失败在 openAppCmd 抛出，走到这里的都已启动。
   recordAppLaunch(deviceId, packageName);
@@ -1682,6 +1695,7 @@ export async function initApp(): Promise<void> {
       update: DEFAULT_UPDATE,
       tray: DEFAULT_TRAY,
       externalControl: DEFAULT_EXTERNAL_CONTROL,
+      launcher: DEFAULT_LAUNCHER_PREFS,
     });
   }
   try {

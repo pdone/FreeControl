@@ -98,6 +98,7 @@ let config: AppConfig = {
   update: { autoCheck: false, frequency: 'launch', lastCheckedAt: null },
   tray: { iconStyle: 'color', closeToTray: false },
   externalControl: { fuyuEnabled: false },
+  launcher: { virtualDisplayDefault: true },
 };
 
 let statusSequence = 1;

@@ -4049,6 +4049,57 @@ button.ext-link:hover {
 .al-refresh.busy svg {
   animation: update-spin 1.1s linear infinite;
 }
+/* 「刷新列表」之后的启动设置入口：与刷新按钮同高的图标按钮。 */
+.al-settings {
+  flex: none;
+  height: var(--al-control-h);
+  box-sizing: border-box;
+  padding: 0 10px;
+}
+/* 应用启动（第三级弹窗）：叠在应用列表弹窗之上，只承载启动偏好。
+   不占用全局 z-index —— 在应用列表弹窗的层叠上下文内取更高即可。 */
+.al-sub-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+.al-sub-modal {
+  width: min(400px, calc(100vw - 48px));
+  padding: 0;
+  text-align: left;
+}
+.al-sub-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 14px 10px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.al-sub-title {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.al-sub-title svg {
+  width: 16px;
+  height: 16px;
+}
+.al-sub-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px 18px;
+}
+.al-sub-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
 .al-feedback {
   flex: none;
   padding: 8px 10px;

@@ -523,6 +523,30 @@ fn normalize_hex(raw: &str) -> Option<String> {
     Some(s.to_ascii_lowercase())
 }
 
+/// 应用启动偏好（`launcher` 段）：应用列表「新窗口打开」默认使用的显示目标。
+///
+/// 这是**启动行为偏好**，与 scrcpy 参数拼装无关：后端只在 `apps.rs` 的显示判定里读取，
+/// 不写入 `defaults` / `overrides`。缺字段时取出厂默认（虚拟窗口），老配置照常可读。
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Launcher {
+    /// 「启动应用默认使用虚拟窗口」：出厂开启。
+    #[serde(default = "default_true")]
+    pub virtual_display_default: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+impl Default for Launcher {
+    fn default() -> Self {
+        Launcher {
+            virtual_display_default: default_true(),
+        }
+    }
+}
+
 /// 托盘图标样式取值（自描述字符串）。
 ///
 /// 本次只在 Windows 使用，但配置形状保持平台无关：macOS / Linux 后续接入时直接复用，
@@ -754,6 +778,9 @@ pub struct AppConfig {
     /// 外部控制偏好。缺字段或非法值时默认关闭。
     #[serde(default)]
     pub external_control: ExternalControl,
+    /// 应用启动偏好（默认虚拟窗口）。缺字段时取出厂默认，老配置照常可读。
+    #[serde(default)]
+    pub launcher: Launcher,
     /// 主窗口上次退出时的普通几何。缺字段时按「无保存几何」处理，首次启动仍用默认尺寸。
     #[serde(default)]
     pub window: Option<WindowGeometry>,
@@ -783,6 +810,7 @@ impl AppConfig {
             update: Update::default(),
             tray: TrayPrefs::default(),
             external_control: ExternalControl::default(),
+            launcher: Launcher::default(),
             window: None,
         }
     }
@@ -1166,6 +1194,8 @@ fn merge_frontend_config(latest: &AppConfig, mut incoming: AppConfig) -> AppConf
     merged.ui = incoming.ui;
     merged.logging = incoming.logging;
     merged.update = incoming.update;
+    // 应用启动偏好属于前端拥有的设置（与外观/更新同档），整份由前端副本覆盖。
+    merged.launcher = incoming.launcher;
     // 前端写入的托盘偏好照常合并；落盘前再归一化一次，防止手工调用命令写入未知样式。
     incoming.tray.normalize();
     merged.tray = incoming.tray;
@@ -1682,6 +1712,47 @@ mod tests {
         assert!(raw.contains("\"update\""));
         assert!(raw.contains("\"autoCheck\""));
         assert!(raw.contains("\"lastCheckedAt\""));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn launcher_defaults_to_virtual_display_on_when_field_absent() {
+        let dir = unique_temp_dir("launcher-default");
+        fs::create_dir_all(&dir).unwrap();
+        let path = config_path_in(&dir);
+        // 老文件（无 launcher 段）：按出厂开启处理，其余字段照常读出。
+        fs::write(
+            &path,
+            br#"{"devices":[],"defaults":null,"overrides":{},"channels":{"proxies":[]}}"#,
+        )
+        .unwrap();
+
+        let cfg = load_config_from(&path).unwrap();
+
+        assert!(
+            cfg.launcher.virtual_display_default,
+            "老配置无 launcher 段时应出厂开启"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn launcher_virtual_display_preference_round_trips() {
+        let dir = unique_temp_dir("launcher-round");
+        fs::create_dir_all(&dir).unwrap();
+        let path = config_path_in(&dir);
+
+        let mut cfg = AppConfig::fresh();
+        cfg.launcher.virtual_display_default = false;
+        save_config_to(&path, &cfg).unwrap();
+
+        let loaded = load_config_from(&path).unwrap();
+        assert!(!loaded.launcher.virtual_display_default);
+
+        // 落盘结构里带 launcher 段（不是只在内存里）。
+        let raw = fs::read_to_string(&path).unwrap();
+        assert!(raw.contains("\"launcher\""));
+        assert!(raw.contains("\"virtualDisplayDefault\""));
         let _ = fs::remove_dir_all(&dir);
     }
 

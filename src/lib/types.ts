@@ -234,6 +234,8 @@ export interface OpenAppRequest {
   packageName: string;
   mode: AppOpenMode;
   args: string[];
+  /** 「启动应用默认使用虚拟窗口」：镜像主屏时是否以 `--new-display` 启动。 */
+  virtualDisplay: boolean;
 }
 
 export interface OpenAppResult {
@@ -357,6 +359,16 @@ export interface ExternalControlPrefs {
   lastPort?: number;
 }
 
+/**
+ * 应用启动偏好（后端 `config::Launcher`）。
+ *
+ * 只影响「新窗口打开」在镜像主屏时的默认显示目标，不参与 scrcpy 参数拼装。
+ */
+export interface LauncherPrefs {
+  /** 「启动应用默认使用虚拟窗口」：出厂 `true`。 */
+  virtualDisplayDefault: boolean;
+}
+
 export type LocalControlServiceStatus = 'disabled' | 'starting' | 'running' | 'error';
 
 export interface LocalControlRuntimeStatus {
@@ -385,6 +397,8 @@ export interface AppConfig {
   update: UpdatePrefs;
   tray: TrayPrefs;
   externalControl: ExternalControlPrefs;
+  /** 应用启动偏好（默认虚拟窗口）。 */
+  launcher: LauncherPrefs;
   /**
    * 主窗口上次退出时的普通几何（物理像素）；后端拥有并维护，前端只读回显，
    * 保存配置时不参与合并。缺省表示尚无保存几何。

@@ -516,6 +516,13 @@ export const zh = {
   'appList.openCurrentTip': '在当前投屏中打开此应用；没有投屏时先启动一个',
   'appList.openNew': '新窗口打开',
   'appList.openNewTip': '使用该设备参数再开一个投屏窗口，并打开此应用',
+  'appList.launch.settingsTip': '应用启动设置',
+  'appList.launch.title': '应用启动',
+  'appList.launch.virtualDisplay': '启动应用默认使用虚拟窗口',
+  'appList.launch.help1':
+    '开启后，从应用列表「新窗口打开」默认使用独立虚拟显示器，应用只出现在新窗口中，手机屏不会被点亮。',
+  'appList.launch.help2':
+    '关闭后恢复镜像手机主屏；设备参数中显式设置的虚拟显示器、Flex Display 与显示 ID 不受此开关影响。',
   'appList.feedback.current': '已在当前窗口打开「{name}」',
   'appList.feedback.started': '已启动投屏并打开「{name}」',
   'appList.feedback.newWindow': '已在新窗口打开「{name}」',

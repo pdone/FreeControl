@@ -540,6 +540,13 @@ export const en: Record<MessageKey, string> = {
   "appList.openCurrentTip": "Open this app in the existing mirror; start one if none is running",
   "appList.openNew": "Open in new window",
   "appList.openNewTip": "Start another mirror with this device's parameters and open this app",
+  "appList.launch.settingsTip": "App launch settings",
+  "appList.launch.title": "App launch",
+  "appList.launch.virtualDisplay": "Open apps in a virtual window by default",
+  "appList.launch.help1":
+    'When on, "Open in new window" from the app list uses a separate virtual display by default; the app appears only in the new window and the phone screen is not turned on.',
+  "appList.launch.help2":
+    "When off, it mirrors the phone main screen again. Virtual display, Flex display and display ID set in device parameters are not affected.",
   "appList.feedback.current": "Opened {name} in the current window",
   "appList.feedback.started": "Started mirroring and opened {name}",
   "appList.feedback.newWindow": "Opened {name} in a new window",
