@@ -2,6 +2,23 @@
 
 <a href="Update.md">中文</a> | English
 
+## v2.8.0
+
+### New
+
+- Every app in APP List can now have its own launch parameters, including resolution, density and video encoding; they apply only when that app is opened in a new window, are remembered per package, and stay stored after you turn them off, with a one-click reset to defaults.
+- The virtual display parameters now include an IME display policy: the keyboard can follow the window where you type, appear on the default display, or stay hidden; apps launched from APP List follow the window by default.
+
+### Improved
+
+- The two actions in APP List are now clearly distinct: Open prefers your existing main mirror window and starts one if none is running, while Open in new window always creates a separate virtual display window, merging app, device and global parameters in that order.
+- Device cards no longer carry a Log button — prompts such as a failed connection link straight to the log — and APP List feedback now appears at the bottom of the screen.
+- Clicking a selected device card again deselects it.
+
+### Fixed
+
+- Opening another mirror window for the same device no longer touches the phone screen's power, so closing that window neither lights up nor turns off the main mirror. (#155)
+
 ## v2.7.0
 
 ### New
