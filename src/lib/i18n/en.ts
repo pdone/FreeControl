@@ -499,6 +499,7 @@ export const en: Record<MessageKey, string> = {
   "device.issue.disconnectFailed": "Disconnect failed",
   "device.issue.deleteFailed": "Delete failed",
   "device.issue.notice": "Device notice",
+  "device.issue.viewLogHint": "Click to view the log",
   "session.timeSaveFailed":
     "The session started, but the last-started time was not saved (the connection is unaffected)",
   "device.empty":
@@ -546,18 +547,23 @@ export const en: Record<MessageKey, string> = {
   "appList.allAppsGroup": "All apps",
   "appList.open": "Open",
   "appList.openMain": "Open",
-  "appList.openMainTip": "Open this app in the device's main mirror; if none is running, start one with the device parameters",
+  "appList.openMainTip": "Open the app in the device's main mirror window",
   "appList.openVirtual": "Open in new window",
-  "appList.openVirtualTip": "Always open a new virtual window and prefer this app's parameters. If the phone is locked, the IME (pinyin) may be unavailable, and input/UI may freeze after lock or sleep; unlock the phone and keep it awake first.",
+  "appList.openVirtualTip": "Open the app in a new window using a virtual display",
+  "appList.help.main":
+    "\"Open\" prefers the device's main mirror window; if none is running, start one with the device or global parameters.",
+  "appList.help.virtual":
+    "\"Open in new window\" always creates a separate virtual display window and merges parameters as app > device > global. If the phone is locked, the IME (pinyin) may be unavailable, and input or UI may freeze after lock or sleep; unlock the phone and keep it awake first.",
   "appList.feedback.mainStarted": "Started the main mirror and opened {name}",
   "appList.feedback.mainCurrent": "Opened {name} in the main mirror",
   "appList.feedback.virtual": "Opened {name} in a virtual window",
   "appList.params": "Parameters",
   "appList.paramsTip": "Set launch parameters for this app only",
   "appList.paramsActive": "App parameters on",
-  "appParams.title": "App parameters for {name} ({package})",
+  "appParams.title": "App parameters for {name}",
+  "appParams.dialogAria": "App parameters for {name} ({package})",
   "appParams.scope":
-    "App parameters override device and global settings for \"Open in new window\"; empty fields inherit and are saved by package.",
+    "Priority: app parameters > device parameters > global parameters; applies only to \"Open in new window\"; empty fields inherit and are saved by package.",
   "appParams.newDisplayRes.hint":
     "Empty inherits device/global parameters; if neither sets it, scrcpy decides: non-Flex uses the main display size and density, Flex uses 1280x960/160",
   "appParams.newDisplayDpi.hint":
@@ -565,11 +571,9 @@ export const en: Record<MessageKey, string> = {
   "appParams.group.display": "Virtual display",
   "appParams.group.video": "Video & codec",
   "appParams.enableTip": "When enabled, applies only to Open in new window",
-  "appParams.disabledNote": "App parameters are off (values kept)",
+  "appParams.disabledNote": "App parameters off · values kept",
   "appParams.reset": "Reset to defaults",
   "appParams.resetTip": "Clear all parameters for this app and fall back to device and global parameters",
-  "device.log": "Log",
-  "device.logTip": "View this session's output on the Settings page (for troubleshooting)",
   "device.params": "Parameters",
   "device.paramsTip": "Set this device's launch parameters",
   "device.delete": "Delete",

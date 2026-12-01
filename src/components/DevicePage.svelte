@@ -61,7 +61,6 @@
     DeviceListDensity,
     DeviceStatusView,
     EnvStatus,
-    SessionInfo,
     SortDirection,
     SortMode,
   } from '../lib/types';
@@ -74,7 +73,6 @@
     Trash2,
     AlertTriangle,
     SlidersHorizontal,
-    ScrollText,
     Usb,
     Wifi,
     GripVertical,
@@ -113,7 +111,12 @@
   };
   let rowActionErr: Record<string, RowActionFailure | null> = {};
 
-  type DeviceIssue = { label: string; detail: string; tone: 'danger' | 'warn' };
+  type DeviceIssue = {
+    label: string;
+    detail: string;
+    tone: 'danger' | 'warn';
+    kind: 'connect' | 'disconnect' | 'delete' | 'notice';
+  };
   $: issuesByDevice = Object.fromEntries(
     $devices.map((d): [string, DeviceIssue[]] => {
       const list: DeviceIssue[] = [];
@@ -129,6 +132,7 @@
           ),
           detail: errorTextOf(fail.error, $t),
           tone: 'danger',
+          kind: fail.kind,
         });
       }
       const notice = $deviceNotices[d.id];
@@ -137,6 +141,7 @@
           label: $t('device.issue.notice'),
           detail: errorTextOf(notice, $t),
           tone: 'warn',
+          kind: 'notice',
         });
       }
       return [d.id, list];
@@ -179,16 +184,8 @@
   let busy: Record<string, boolean> = {};
 
   // 会话（Group 9）：一台设备可以有多条窗口记录，**已结束的记录也保留**（其输出供排查）。
-  // 卡片只按设备索引到最近启动的一条（「日志」入口）；完整列表在设置页。
+  // 设备卡不再设「日志」按钮；连接失败时由行内问题指示进入设置页的会话输出。
   $: sessionList = $sessions;
-  $: sessionByDevice = (() => {
-    const map: Record<string, SessionInfo> = {};
-    for (const s of sessionList) {
-      const cur = map[s.deviceId];
-      if (!cur || s.startedAt > cur.startedAt) map[s.deviceId] = s;
-    }
-    return map;
-  })();
   $: runningCount = sessionList.filter((s) => s.running).length;
 
   // ── 应用列表（app-list-launch）──
@@ -719,8 +716,9 @@
     return tr('device.connectHint.connect');
   }
 
+  /** 选中即切换：再次点击同一台设备取消选中，命令条随之回到占位态。 */
   function selectDevice(id: string): void {
-    selectedDeviceId.set(id);
+    selectedDeviceId.update((cur) => (cur === id ? null : id));
   }
 
   function onCardKeydown(e: KeyboardEvent, id: string): void {
@@ -1043,7 +1041,6 @@
   >
     {#each visibleDevices as d (d.id)}
       {@const s = $deviceStatus[d.id] ?? 'unknown'}
-      {@const sess = sessionByDevice[d.id]}
       {@const appListReason = appListBlockedReason(d, s, $envStatus)}
       {@const paramsOn = isOverrideActive(ovById[d.id])}
       <div
@@ -1157,6 +1154,8 @@
                     detail={issue.detail}
                     tone={issue.tone}
                     iconOnly
+                    onClick={issue.kind === 'connect' ? () => openLog(d.id) : null}
+                    clickHint={issue.kind === 'connect' ? $t('device.issue.viewLogHint') : ''}
                   />
                 {/each}
               {/if}
@@ -1198,7 +1197,13 @@
               {/if}
               <!-- 动作失败与连接警告只留短标签；完整原因进提示层，不参与行布局。 -->
               {#each issuesByDevice[d.id] ?? [] as issue (issue.label)}
-                <DeviceIssueBadge label={issue.label} detail={issue.detail} tone={issue.tone} />
+                <DeviceIssueBadge
+                  label={issue.label}
+                  detail={issue.detail}
+                  tone={issue.tone}
+                  onClick={issue.kind === 'connect' ? () => openLog(d.id) : null}
+                  clickHint={issue.kind === 'connect' ? $t('device.issue.viewLogHint') : ''}
+                />
               {/each}
             </div>
           {/if}
@@ -1252,15 +1257,6 @@
                   <LayoutGrid /> {$t('device.appList')}
                 </button>
               </span>
-            {/if}
-            {#if !compactView && sess}
-              <button
-                class="btn sm ghost"
-                on:click|stopPropagation={() => openLog(d.id)}
-                use:tip={$t('device.logTip')}
-              >
-                <ScrollText /> {$t('device.log')}
-              </button>
             {/if}
             {#if compactView}
               <button

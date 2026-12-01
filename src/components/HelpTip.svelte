@@ -9,6 +9,10 @@
   //                           零成本成立，而「同一时刻最多一块被固定」由焦点唯一性自然保证。
   // 代价（用户 2026-10-08 接受）：不能「再点一下收起」—— 收起要点页面别处，或用键盘把焦点移走。
   //
+  // 但「点页面别处」不能只依赖浏览器的默认焦点转移：标题栏是 Tauri 的拖动区
+  //（`data-tauri-drag-region`），mousedown 被 preventDefault 后焦点不会离开按钮，面板就一直
+  // 钉着。故在入口外按下指针时主动 blur，让这条约定在不可聚焦区域也成立。
+  //
   // 面板内容用插槽给，且**每段都要自己带上 `.fhelp-p`**（块级 + 段间距规则在 app.css）：
   // 这样调用处与 `ui-design/launcher-prototype.html` 的标记逐段对得上，也容得下段内的动态内容
   // （如「目录」那段里由后端下发的约定目录文字）。
@@ -20,9 +24,21 @@
   export let label: string;
   /** 靠近弹窗底部时向上展开，避免被外壳裁切。 */
   export let up = false;
+
+  let root: HTMLElement;
+
+  /** 指针落在入口与面板之外：若焦点还留在入口上，就主动移走，收起固定态。 */
+  function onPointerDownCapture(e: PointerEvent): void {
+    const target = e.target;
+    if (!root || (target instanceof Node && root.contains(target))) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && root.contains(active)) active.blur();
+  }
 </script>
 
-<span class="fhelp" class:up>
+<svelte:window on:pointerdown|capture={onPointerDownCapture} />
+
+<span class="fhelp" class:up bind:this={root}>
   <button class="fhelp-btn" type="button" aria-label={label}>
     <CircleHelp />
   </button>

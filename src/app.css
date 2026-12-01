@@ -3861,37 +3861,6 @@ button.ext-link:hover {
   opacity: 0.45;
   pointer-events: none;
 }
-/* 应用参数弹窗标题后的身份信息：标题固定为「应用参数」，应用名与包名紧随其后。
-   两者都允许在窄窗口下省略，包名优先让出宽度，避免把开关与关闭按钮挤出头部。 */
-.ap-title-id {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 12.5px;
-  font-weight: 400;
-}
-.ap-title-id .ap-app-name {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 500;
-  color: var(--text);
-}
-.ap-title-id .ap-pkg {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: var(--text-dim);
-}
 /* 帮助面板在滚动体区内向上展开（design D7）：向下展开会被体区下缘裁掉。
    只翻转**当前**那一块 —— 同一时刻最多一块面板展开（焦点唯一性）。 */
 .dp-body.panel-up .fhelp-panel {

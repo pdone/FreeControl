@@ -20,6 +20,7 @@
   import { t, type MessageKey } from '../lib/i18n';
   import { tip } from '../lib/tooltip';
   import ParamField from './ParamField.svelte';
+  import HelpTip from './HelpTip.svelte';
   import { X, Maximize2, Minimize2, SlidersHorizontal, RotateCcw } from 'lucide-svelte';
 
   export let packageName: string;
@@ -143,14 +144,18 @@
     transition:dialogScale={DIALOG_SCALE}
     role="dialog"
     aria-modal="true"
-    aria-label={$t('appParams.title', { name: appName, package: packageName })}
+    aria-label={$t('appParams.dialogAria', { name: appName, package: packageName })}
   >
     <header class="dp-head" data-tauri-drag-region="deep">
       <span class="dp-title">
         <SlidersHorizontal />
-        <span class="dp-title-text">
-          {$t('appParams.title', { name: appName, package: packageName })}
-        </span>
+        <span class="dp-title-text">{$t('appParams.title', { name: appName })}</span>
+        <HelpTip
+          title={$t('appParams.title', { name: appName })}
+          label={$t('common.fieldHelp', { field: $t('appParams.title') })}
+        >
+          <span class="fhelp-p">{$t('appParams.scope')}</span>
+        </HelpTip>
       </span>
 
       <span class="dp-actions">
@@ -184,6 +189,10 @@
       </span>
     </header>
 
+    {#if !enabled && !empty}
+      <div class="dp-note">{$t('appParams.disabledNote')}</div>
+    {/if}
+
     <div
       class="dp-body"
       class:panel-up={panelUp}
@@ -192,11 +201,6 @@
       on:pointerleave={resetPanelSpace}
       on:focusout={resetPanelSpace}
     >
-      <p class="ap-scope">{$t('appParams.scope')}</p>
-      {#if !enabled && !empty}
-        <div class="dp-note">{$t('appParams.disabledNote')}</div>
-      {/if}
-
       <div class="dp-grid" class:ov-off={!enabled}>
         {#each rows as section (section.titleKey)}
           <section class="dp-card">
@@ -232,13 +236,6 @@
 <style>
   .ap-modal {
     width: min(680px, 100%);
-  }
-
-  .ap-scope {
-    margin: 0 0 8px;
-    font-size: 12px;
-    line-height: 1.6;
-    color: var(--text-dim);
   }
 
   .ap-foot {
