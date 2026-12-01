@@ -2185,6 +2185,10 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 .dev-issue.icon-only {
   gap: 0;
 }
+/* 可点击的问题指示（当前只有「连接失败」）：指针反馈表明它还能跳到会话输出。 */
+.dev-issue.clickable {
+  cursor: pointer;
+}
 .dev-issue:focus-visible {
   outline: 2px solid var(--accent-line);
   outline-offset: 2px;
@@ -3748,6 +3752,7 @@ button.ext-link:hover {
   border-bottom: 1px solid var(--border);
 }
 .dp-title {
+  position: relative; /* 标题后的 `?` 以标题行为定位祖先，说明面板从标题下方展开 */
   flex: 1;
   min-width: 0; /* 允许标题在长别名下省略，而不是把开关挤出头部 */
   display: flex;
@@ -3757,7 +3762,8 @@ button.ext-link:hover {
   font-weight: 600;
   color: var(--text);
 }
-.dp-title svg {
+/* 只作用于标题前的图标：标题后的 `?` 用 `.fhelp-btn svg` 自己的尺寸与配色。 */
+.dp-title > svg {
   flex: none;
   width: 16px;
   height: 16px;
@@ -3855,6 +3861,37 @@ button.ext-link:hover {
   opacity: 0.45;
   pointer-events: none;
 }
+/* 应用参数弹窗标题后的身份信息：标题固定为「应用参数」，应用名与包名紧随其后。
+   两者都允许在窄窗口下省略，包名优先让出宽度，避免把开关与关闭按钮挤出头部。 */
+.ap-title-id {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.ap-title-id .ap-app-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--text);
+}
+.ap-title-id .ap-pkg {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
 /* 帮助面板在滚动体区内向上展开（design D7）：向下展开会被体区下缘裁掉。
    只翻转**当前**那一块 —— 同一时刻最多一块面板展开（焦点唯一性）。 */
 .dp-body.panel-up .fhelp-panel {
@@ -3941,10 +3978,11 @@ button.ext-link:hover {
   height: min(560px, calc(100dvh - 48px));
 }
 .al-body {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  /* 只有列表滚动：工具栏与反馈常驻，搜索框不会随列表滚走。 */
+  /* 只有列表滚动：工具栏常驻，搜索框不会随列表滚走；底部提示为绝对定位浮层，不占布局。 */
   overflow: hidden;
 }
 .al-toolbar {
@@ -4050,40 +4088,55 @@ button.ext-link:hover {
   animation: update-spin 1.1s linear infinite;
 }
 /* 应用参数（第三级弹窗）：叠在应用列表弹窗之上。
-   不占用全局 z-index —— 在应用列表弹窗的层叠上下文内取更高即可。 */
+   不占用全局 z-index —— 在应用列表弹窗的层叠上下文内取更高即可。
+   取值须高于帮助面板的 45 / 入口的 46：否则应用列表标题后的 `?` 展开时，
+   面板会穿到应用参数弹窗之上（两者同处应用列表遮罩的层叠上下文）。 */
 .ap-overlay {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 60;
 }
-.al-feedback {
-  flex: none;
-  padding: 8px 10px;
+/* 底部悬浮提示：绝对定位叠在列表之上，不参与布局、不改变列表高度，也不拦截点击。 */
+.al-toast-host {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 16px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 1;
+}
+.al-toast {
+  position: relative;
+  max-width: 100%;
+  padding: 8px 12px;
   border: 1px solid var(--accent-line);
   border-radius: var(--radius-sm);
-  background: var(--accent-weak);
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
   color: var(--accent-text);
   font-size: 12.5px;
+  line-height: 1.4;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* 提示自身接收指针事件，用于悬停暂停计时；宿主仍为 none，不挡住其余区域。 */
+  pointer-events: auto;
 }
-.al-feedback.notice {
+.al-toast.warning {
   border-color: var(--border);
   background: var(--panel-2);
   color: var(--text-dim);
 }
-.al-error {
-  flex: none;
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  font-size: 12px;
+.al-toast.error {
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  background: color-mix(in srgb, var(--danger) 12%, var(--panel));
   color: var(--danger);
-}
-.al-error svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  margin-top: 1px;
-  stroke: currentColor;
+  /* 错误原因通常较长：允许换行完整显示；浮层是绝对定位，不会改变页面高度。 */
+  white-space: normal;
+  word-break: break-word;
+  text-align: center;
 }
 .al-list {
   flex: 1;

@@ -1003,8 +1003,8 @@
   }
   /* 头部：标题 / 启停开关 / 扩大缩小 / 关闭，固定不随体区滚动。 */
   .dp-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 16px 16px 14px 20px; border-bottom: 1px solid var(--border); }
-  .dp-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text); }
-  .dp-title svg { flex: none; width: 16px; height: 16px; stroke: var(--accent-hover); }
+  .dp-title { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text); }
+  .dp-title > svg { flex: none; width: 16px; height: 16px; stroke: var(--accent-hover); }
   .dp-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dp-actions { flex: none; display: flex; align-items: center; gap: 6px; }
   .dp-switch { margin-right: 4px; }
@@ -1034,7 +1034,7 @@
   .app-list-modal .al-refresh { flex: none; display: inline-flex; align-items: center; gap: 6px; }
   .app-list-modal .al-refresh:disabled { opacity: .55; cursor: not-allowed; }
   .app-list-modal .al-refresh.busy svg { animation: update-spin 1.1s linear infinite; }
-  .app-list-modal .al-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; }
+  .app-list-modal .al-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; overflow: hidden; }
   .al-toolbar { --al-control-h: 34px; flex: none; display: flex; align-items: center; gap: 8px; }
   /* 排序、搜索、刷新三处控件共用同一高度：三者的内边距/边框各自不同，靠这一条取值对齐。 */
   .al-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: var(--al-control-h); box-sizing: border-box; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--text-faint); }
@@ -1070,8 +1070,12 @@
   .al-actions .btn { padding: 4px 8px; font-size: 12px; }
   .al-state { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 28px 12px; color: var(--text-dim); font-size: 13px; text-align: center; }
   .app-list-modal .status-spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; border-radius: 50%; animation: update-spin 1.1s linear infinite; }
-  .al-feedback { flex: none; padding: 8px 10px; border: 1px solid var(--accent-line); border-radius: var(--radius-sm); background: var(--accent-weak); color: var(--accent-text); font-size: 12.5px; }
-  .al-feedback[hidden] { display: none; }
+  /* 底部悬浮提示：绝对定位叠在列表之上，不参与布局、不改变列表高度，也不拦截点击。 */
+  .al-toast-host { position: absolute; left: 20px; right: 20px; bottom: 16px; display: flex; justify-content: center; pointer-events: none; z-index: 1; }
+  .al-toast-host[hidden] { display: none; }
+  .al-toast { position: relative; max-width: 100%; padding: 8px 12px; border: 1px solid var(--accent-line); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); color: var(--accent-text); font-size: 12.5px; line-height: 1.4; box-shadow: 0 8px 20px rgba(0, 0, 0, .28); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: auto; }
+  .al-toast.warning { border-color: var(--border); background: var(--panel-2); color: var(--text-dim); }
+  .al-toast.error { border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: color-mix(in srgb, var(--danger) 12%, var(--panel)); color: var(--danger); white-space: normal; word-break: break-word; text-align: center; }
   @media (prefers-reduced-motion: reduce) {
     .app-list-modal .status-spinner, .app-list-modal .al-refresh.busy svg { animation: none; }
   }
@@ -2290,7 +2294,7 @@
 <div class="overlay dev-params-overlay app-list-overlay" id="appsModal">
   <div class="modal dev-params-modal app-list-modal" role="dialog" aria-modal="true" aria-labelledby="alTitle">
     <header class="dp-head" data-tauri-drag-region="deep">
-      <span class="dp-title"><i data-lucide="layout-grid"></i><span class="dp-title-text" id="alTitle">应用列表</span></span>
+      <span class="dp-title"><i data-lucide="layout-grid"></i><span class="dp-title-text" id="alTitle">应用列表</span><span class="fhelp"><button class="fhelp-btn" type="button" aria-label="应用列表的说明"><i data-lucide="circle-help"></i></button><span class="fhelp-panel"><span class="fhelp-title">应用列表</span><span class="fhelp-p">「打开」优先在设备主屏窗口中打开应用；没有主屏投屏时先按设备 / 全局参数启动一个。</span><span class="fhelp-p">「新窗口打开」始终新建独立的虚拟显示器窗口，参数按「应用参数 → 设备参数 → 全局参数」合并；手机未解锁时可能无法使用输入法（拼音），锁屏或睡眠后输入与界面可能卡住，建议先解锁并保持唤醒。</span></span></span></span>
       <span class="dp-actions">
         <span class="tip-host" id="alExpandTip" data-tip="扩大"><button class="dp-icon-btn" id="alExpand" type="button" aria-label="扩大"><i data-lucide="maximize-2"></i></button></span>
         <button class="dp-icon-btn" id="alClose" type="button" aria-label="关闭"><i data-lucide="x"></i></button>
@@ -2313,7 +2317,7 @@
         <label class="al-search"><i data-lucide="search"></i><input id="alSearch" type="search" placeholder="搜索应用名称或包名" autocomplete="off" /></label>
         <button class="btn ghost sm al-refresh" id="alRefresh" type="button"><i data-lucide="refresh-cw"></i><span>刷新列表</span></button>
       </div>
-      <div class="al-feedback" id="alFeedback" hidden></div>
+      <div class="al-toast-host" id="alToastHost" hidden><div class="al-toast" id="alToast"></div></div>
       <div class="al-list" id="alList"></div>
     </div>
   </div>
@@ -2723,7 +2727,7 @@
   "应用": "Apps",
   "选择目录": "Choose folder",
   "打开目录": "Open folder",
-  "恢复默认": "Reset to default",
+  "恢复默认": "Reset to defaults",
   "状态": "Status",
   "未就绪时仍可查看路径与打开目录，或点「下载最佳适配版本」自动获取（下载通道 / 官方校验 / 原子替换）。": "When not ready you can still view the path and open the folder, or click Download best-fit version to fetch automatically (channels / official verification / atomic replacement).",
   "重新检测": "Check again",
@@ -3042,8 +3046,11 @@
   "取消固定": "Unpin",
   "打开": "Open",
   "新窗口打开": "Open in new window",
-  "打开：在当前投屏中打开此应用；没有投屏时先启动一个": "Open: launch this app in the existing mirror; start one if none is running",
-  "新窗口打开：使用该设备参数再开一个投屏窗口，并打开此应用": "Open in new window: start another mirror with this device's parameters and open this app",
+  "在设备主屏窗口中打开应用": "Open the app in the device's main mirror window",
+  "在新建窗口中使用虚拟屏打开应用": "Open the app in a new window using a virtual display",
+  "「打开」优先在设备主屏窗口中打开应用；没有主屏投屏时先按设备 / 全局参数启动一个。": "\"Open\" prefers the device's main mirror window; if none is running, start one with the device or global parameters.",
+  "「新窗口打开」始终新建独立的虚拟显示器窗口，参数按「应用参数 → 设备参数 → 全局参数」合并；手机未解锁时可能无法使用输入法（拼音），锁屏或睡眠后输入与界面可能卡住，建议先解锁并保持唤醒。": "\"Open in new window\" always creates a separate virtual display window and merges parameters as app > device > global. If the phone is locked, the IME (pinyin) may be unavailable, and input or UI may freeze after lock or sleep; unlock the phone and keep it awake first.",
+  "应用列表的说明": "About APP List",
   "搜索应用名称或包名": "Search app name or package",
   "正在读取应用列表…": "Loading apps…",
   "读取失败": "Couldn't load apps",
@@ -4535,7 +4542,8 @@
   const appsShell = appsModal.querySelector('.app-list-modal');
   const alRefresh = document.getElementById('alRefresh');
   const alSearch = document.getElementById('alSearch');
-  const alFeedback = document.getElementById('alFeedback');
+  const alToastHost = document.getElementById('alToastHost');
+  const alToast = document.getElementById('alToast');
   const alList = document.getElementById('alList');
   const alExpand = document.getElementById('alExpand');
   const alExpandTip = document.getElementById('alExpandTip');
@@ -4567,6 +4575,8 @@
   let appsLoading = false;
   let appsError = '';
   let appsFeedback = '';
+  let appsToastKind = 'success';
+  let appsToastTimer = null;
   let appsKeyword = '';
   let appsTimer = null;
   let appsGen = 0;
@@ -4689,8 +4699,9 @@
     if (!d) return;
     alRefresh.disabled = appsLoading;
     alRefresh.classList.toggle('busy', appsLoading);
-    alFeedback.hidden = !appsFeedback;
-    alFeedback.textContent = appsFeedback;
+    alToastHost.hidden = !appsFeedback;
+    alToast.className = 'al-toast ' + appsToastKind;
+    alToast.textContent = appsFeedback;
     const cached = appsCache.get(appsDeviceId);
     if (appsLoading && !cached) {
       alList.innerHTML = `<div class="al-state"><span class="status-spinner" aria-hidden="true"></span><span>正在读取应用列表…</span></div>`;
@@ -4739,8 +4750,8 @@
               <button class="al-pin" type="button" data-al-pin="${escapeHtml(a.pkg)}" aria-pressed="${fixed}" aria-label="${fixed ? '取消固定' : '固定'}"><i data-lucide="${fixed ? 'pin-off' : 'pin'}"></i></button>
             </span>
             <span class="al-actions">
-              <button class="btn ghost sm" type="button" data-al-cur="${escapeHtml(a.pkg)}" data-al-name="${escapeHtml(a.name)}" data-tip="打开：在当前投屏中打开此应用；没有投屏时先启动一个" aria-label="打开"><i data-lucide="monitor"></i>打开</button>
-              <button class="btn ghost sm" type="button" data-al-new="${escapeHtml(a.pkg)}" data-al-name="${escapeHtml(a.name)}" data-tip="新窗口打开：使用该设备参数再开一个投屏窗口，并打开此应用" aria-label="新窗口打开"><i data-lucide="app-window"></i>新窗口打开</button>
+              <button class="btn ghost sm" type="button" data-al-cur="${escapeHtml(a.pkg)}" data-al-name="${escapeHtml(a.name)}" data-tip="在设备主屏窗口中打开应用" aria-label="打开"><i data-lucide="monitor"></i>打开</button>
+              <button class="btn ghost sm" type="button" data-al-new="${escapeHtml(a.pkg)}" data-al-name="${escapeHtml(a.name)}" data-tip="在新建窗口中使用虚拟屏打开应用" aria-label="新窗口打开"><i data-lucide="app-window"></i>新窗口打开</button>
             </span>
           </div>`;
         }).join('');
@@ -4751,12 +4762,43 @@
     lucide.createIcons();
   }
 
+  /** 收起悬浮提示并取消计时。 */
+  function clearAppsToast(){
+    if (appsToastTimer) { clearTimeout(appsToastTimer); appsToastTimer = null; }
+    appsFeedback = '';
+  }
+
+  /** 按当前提示类型起算自动消失计时。 */
+  function scheduleAppsToast(){
+    if (appsToastTimer) clearTimeout(appsToastTimer);
+    appsToastTimer = setTimeout(() => {
+      appsToastTimer = null;
+      appsFeedback = '';
+      if (appsModal.classList.contains('show')) renderApps();
+    }, appsToastKind === 'error' ? 6000 : 4000);
+  }
+
+  /** 显示一条悬浮提示：覆盖旧提示并重新计时；错误停留更久。 */
+  function showAppsToast(kind, text){
+    appsToastKind = kind;
+    appsFeedback = text;
+    scheduleAppsToast();
+  }
+
+  /** 鼠标悬停或键盘聚焦提示时暂停自动消失；离开后按完整时长重新计时。 */
+  function pauseAppsToast(){
+    if (appsToastTimer) { clearTimeout(appsToastTimer); appsToastTimer = null; }
+  }
+  function resumeAppsToast(){
+    if (appsFeedback) scheduleAppsToast();
+  }
+
   function loadApps(refresh){
     const id = appsDeviceId;
     if (!id || appsLoading) return;
     appsLoading = true;
     appsError = '';
-    appsFeedback = '';
+    clearAppsToast();
     const gen = ++appsGen;
     renderApps();
     if (appsTimer) clearTimeout(appsTimer);
@@ -4765,7 +4807,7 @@
       appsLoading = false;
       const had = appsCache.has(id);
       if (APPS_DEMO_STATE === 'error') {
-        if (had) appsFeedback = '刷新失败：无法连接设备，请检查 adb 连接';
+        if (had) showAppsToast('error', '刷新失败：无法连接设备，请检查 adb 连接');
         else appsError = '无法连接设备，请检查 adb 连接';
       } else if (APPS_DEMO_STATE === 'empty') {
         appsCache.set(id, []);
@@ -4789,7 +4831,7 @@
     appsDeviceId = id;
     appsExpanded = false;
     appsError = '';
-    appsFeedback = '';
+    clearAppsToast();
     appsKeyword = '';
     alSearch.value = '';
     appsShell.classList.remove('expanded');
@@ -4814,11 +4856,11 @@
       d.status = 'connected';
       d.last = '当前连接';
       d.lastAt = Date.now();
-      appsFeedback = kind === 'new'
+      showAppsToast('success', kind === 'new'
         ? `已在新窗口打开「${name}」`
-        : `已启动投屏并打开「${name}」`;
+        : `已启动投屏并打开「${name}」`);
     } else {
-      appsFeedback = `已在当前窗口打开「${name}」`;
+      showAppsToast('success', `已在当前窗口打开「${name}」`);
     }
     recordAppLaunch(appsDeviceId, pkg);
     renderDeviceList();
@@ -4831,6 +4873,10 @@
   alRefresh.addEventListener('click', () => {
     if (!appsLoading) loadApps(true);
   });
+  alToast.addEventListener('mouseenter', pauseAppsToast);
+  alToast.addEventListener('mouseleave', resumeAppsToast);
+  alToast.addEventListener('focusin', pauseAppsToast);
+  alToast.addEventListener('focusout', resumeAppsToast);
   alSearch.addEventListener('input', () => {
     appsKeyword = alSearch.value;
     renderApps();

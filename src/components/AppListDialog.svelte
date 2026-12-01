@@ -1,9 +1,9 @@
 <script lang="ts">
   // 应用列表弹窗（app-list-launch）：外壳与设备参数弹窗同款，体区固定「排序 / 搜索 / 刷新」
   // 工具栏与可滚动列表。清单按设备缓存在 store（本次运行内），排序也只保持本次运行。
-  import { createEventDispatcher, onMount } from 'svelte';
-  import { fade } from 'svelte/transition';
-  import { DIALOG_FADE, DIALOG_SCALE, dialogScale } from '../lib/motion';
+  import { createEventDispatcher, onMount, onDestroy } from 'svelte';
+  import { fade, fly } from 'svelte/transition';
+  import { DIALOG_FADE, DIALOG_SCALE, dialogScale, prefersReducedMotion } from '../lib/motion';
   import { backdropClose } from '../lib/backdrop';
   import {
     appLists,
@@ -38,12 +38,12 @@
     ChevronDown,
     Monitor,
     AppWindow,
-    AlertTriangle,
     Pin,
     PinOff,
     SlidersHorizontal,
   } from 'lucide-svelte';
   import AppParamsDialog from './AppParamsDialog.svelte';
+  import HelpTip from './HelpTip.svelte';
 
   export let deviceId: string;
 
@@ -58,9 +58,17 @@
   let pendingKey: string | null = null;
   /** 正在编辑参数的应用；非空时叠加应用参数弹窗。 */
   let paramsTarget: AppEntry | null = null;
-  let feedback = '';
-  let notice = '';
-  let actionError: unknown = null;
+  /** 底部悬浮提示：同一时刻只显示一条，新消息覆盖旧消息。 */
+  type ToastKind = 'success' | 'warning' | 'error';
+  type Toast = { id: number; kind: ToastKind; text: string };
+  let toast: Toast | null = null;
+  let toastSeq = 0;
+  let toastTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastLoadError: unknown = null;
+  const TOAST_SUCCESS_MS = 4000;
+  const TOAST_ERROR_MS = 6000;
+  /** 悬浮条的入场位移；减弱动效时不做位移。 */
+  const TOAST_IN = { y: prefersReducedMotion ? 0 : 8, duration: prefersReducedMotion ? 1 : 180 };
 
   type SortOption = {
     value: AppSortMode;
@@ -85,6 +93,13 @@
   $: loading = $appListLoading[deviceId] ?? false;
   $: loadError = $appListErrors[deviceId];
   $: hasCache = cached !== undefined;
+  // 刷新失败且已有旧清单时，用悬浮提示给出原因；首次失败由列表区的错误态承担。
+  $: if (loadError && hasCache && loadError !== lastLoadError) {
+    lastLoadError = loadError;
+    showToast('error', errorTextOf(loadError, $t));
+  } else if (!loadError) {
+    lastLoadError = null;
+  }
 
   $: sortLabel =
     $appSortMode === 'default'
@@ -192,7 +207,49 @@
   }
 
   function close(): void {
+    clearToast();
     dispatch('close');
+  }
+
+  /** 收起当前提示并取消计时。 */
+  function clearToast(): void {
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    toast = null;
+  }
+
+  /** 按提示类型起算自动消失计时；已有计时先取消。 */
+  function scheduleToastTimer(kind: ToastKind): void {
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    toastTimer = setTimeout(() => {
+      toast = null;
+      toastTimer = null;
+    }, kind === 'error' ? TOAST_ERROR_MS : TOAST_SUCCESS_MS);
+  }
+
+  /** 显示一条提示：覆盖旧提示并重新计时；错误停留更久。 */
+  function showToast(kind: ToastKind, text: string): void {
+    toastSeq += 1;
+    toast = { id: toastSeq, kind, text };
+    scheduleToastTimer(kind);
+  }
+
+  /** 鼠标悬停或键盘聚焦提示时暂停自动消失。 */
+  function pauseToastTimer(): void {
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+  }
+
+  /** 失去悬停或焦点后按完整时长重新计时。 */
+  function resumeToastTimer(): void {
+    if (toast) scheduleToastTimer(toast.kind);
   }
 
   function onKeydown(e: KeyboardEvent): void {
@@ -210,33 +267,35 @@
   }
 
   async function refresh(manual = true): Promise<void> {
-    actionError = null;
-    feedback = '';
+    clearToast();
     try {
       await loadDeviceApps(deviceId, manual);
     } catch {
-      // 错误由 store 上的 appListErrors 呈现；这里不再重复写一份。
+      // 错误由 loadError 的悬浮提示与列表区呈现；这里不再重复写一份。
     }
   }
 
   async function open(entry: AppEntry, mode: AppOpenMode): Promise<void> {
     if (pendingKey) return;
     pendingKey = `${entry.package}:${mode}`;
-    feedback = '';
-    notice = '';
-    actionError = null;
+    clearToast();
     try {
       const res = await openDeviceApp(deviceId, entry.package, mode);
-      feedback =
-        mode === 'virtual'
-          ? $t('appList.feedback.virtual', { name: entry.name })
-          : res.startedWindow
-            ? $t('appList.feedback.mainStarted', { name: entry.name })
-            : $t('appList.feedback.mainCurrent', { name: entry.name });
-      if (res.notice) notice = errorTextOf(res.notice, $t);
-      // 打开成功后弹窗保持：只更新反馈，由用户手动关闭，便于连续打开多个应用。
+      // 降级提示优先于成功反馈：同一次打开只显示一条。
+      if (res.notice) {
+        showToast('warning', errorTextOf(res.notice, $t));
+      } else {
+        const text =
+          mode === 'virtual'
+            ? $t('appList.feedback.virtual', { name: entry.name })
+            : res.startedWindow
+              ? $t('appList.feedback.mainStarted', { name: entry.name })
+              : $t('appList.feedback.mainCurrent', { name: entry.name });
+        showToast('success', text);
+      }
+      // 打开成功后弹窗保持：只更新提示，由用户手动关闭，便于连续打开多个应用。
     } catch (e) {
-      actionError = e;
+      showToast('error', errorTextOf(e, $t));
     } finally {
       pendingKey = null;
     }
@@ -244,6 +303,10 @@
 
   onMount(() => {
     if (!hasCache) void refresh(false);
+  });
+
+  onDestroy(() => {
+    if (toastTimer) clearTimeout(toastTimer);
   });
 </script>
 
@@ -263,6 +326,13 @@
       <span class="dp-title">
         <LayoutGrid />
         <span class="dp-title-text">{$t('device.appList')}</span>
+        <HelpTip
+          title={$t('device.appList')}
+          label={$t('common.fieldHelp', { field: $t('device.appList') })}
+        >
+          <span class="fhelp-p">{$t('appList.help.main')}</span>
+          <span class="fhelp-p">{$t('appList.help.virtual')}</span>
+        </HelpTip>
       </span>
       <span class="dp-actions">
         <span class="tip-host" use:tip={expanded ? $t('device.params.collapse') : $t('device.params.expand')}>
@@ -358,24 +428,43 @@
         </button>
       </div>
 
-      {#if feedback}
-        <div class="al-feedback">{feedback}</div>
-      {/if}
-      {#if notice}
-        <div class="al-feedback notice">{notice}</div>
-      {/if}
-      {#if actionError}
-        <div class="al-error">
-          <AlertTriangle />
-          <span>{errorTextOf(actionError, $t)}</span>
-        </div>
-      {/if}
-      {#if loadError && hasCache}
-        <div class="al-error">
-          <AlertTriangle />
-          <span>{errorTextOf(loadError, $t)}</span>
-        </div>
-      {/if}
+      <!-- 提示不参与布局：两条常驻 live region 叠在列表底部，只显示其中一条，不改变列表高度。 -->
+      <div class="al-toast-host" role="status" aria-live="polite" aria-atomic="true">
+        {#if toast && toast.kind !== 'error'}
+          {#key toast.id}
+            <div
+              class="al-toast {toast.kind}"
+              role="group"
+              in:fly={TOAST_IN}
+              out:fade={DIALOG_FADE}
+              on:mouseenter={pauseToastTimer}
+              on:mouseleave={resumeToastTimer}
+              on:focusin={pauseToastTimer}
+              on:focusout={resumeToastTimer}
+            >
+              {toast.text}
+            </div>
+          {/key}
+        {/if}
+      </div>
+      <div class="al-toast-host" role="alert" aria-live="assertive" aria-atomic="true">
+        {#if toast && toast.kind === 'error'}
+          {#key toast.id}
+            <div
+              class="al-toast error"
+              role="group"
+              in:fly={TOAST_IN}
+              out:fade={DIALOG_FADE}
+              on:mouseenter={pauseToastTimer}
+              on:mouseleave={resumeToastTimer}
+              on:focusin={pauseToastTimer}
+              on:focusout={resumeToastTimer}
+            >
+              {toast.text}
+            </div>
+          {/key}
+        {/if}
+      </div>
 
       <div class="al-list">
         {#if loading && !hasCache}
