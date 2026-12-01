@@ -154,7 +154,7 @@ export const clearSessionLog = (sessionId: string): Promise<void> =>
 /** 读取设备上的可启动应用；首次可能较慢。 */
 export const listDeviceApps = (deviceId: string): Promise<AppEntry[]> =>
   invoke('list_device_apps', { deviceId });
-/** 新窗口 / 当前窗口打开应用；`--start-app` 只在本次启动生效。 */
+/** 打开应用：`main` 在主屏会话中打开，`virtual` 新建虚拟窗口；`--start-app` 只在本次生效。 */
 export const openApp = (request: OpenAppRequest): Promise<OpenAppResult> =>
   invoke('open_app', { request });
 

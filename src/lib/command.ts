@@ -35,6 +35,59 @@ export function mergeParams(
   return out as unknown as Defaults;
 }
 
+/**
+ * 应用参数是否显式设置了虚拟显示器尺寸或密度（design D4）。
+ *
+ * 空串 / 缺失都算「未设置」——只有真正填了值才把该应用改为虚拟显示器启动。
+ */
+export function appRequestsVirtualDisplay(
+  appValues: Record<string, unknown> | null | undefined,
+): boolean {
+  const source = appValues?.source;
+  if (!source || typeof source !== 'object' || Array.isArray(source)) return false;
+  const fields = source as Record<string, unknown>;
+  return str(fields.newDisplayRes) !== '' || str(fields.newDisplayDpi) !== '';
+}
+
+/**
+ * 应用层合并（design D2 + D4）：把应用参数叠在设备生效参数之上。
+ *
+ * 应用显式设置尺寸 / 密度时蕴含「以虚拟显示器启动」：显示模式不是 flex 就置为 `new`
+ * （flex 保留 flex，尺寸仍经 `--new-display=WxH` 参与）；`new` 档下 `buildArgs` 不下发
+ * `--display-id`（见其显示源分支）。
+ */
+export function mergeParamsForApp(
+  deviceParams: Defaults,
+  appValues: Record<string, unknown> | null | undefined,
+): Defaults {
+  const merged = mergeParams(
+    deviceParams as unknown as Record<string, unknown>,
+    appValues,
+  );
+  if (!appRequestsVirtualDisplay(appValues)) return merged;
+  const params = merged as unknown as ParamValues;
+  const source = params.source ?? {};
+  if (str(source.displayMode) !== 'flex') {
+    params.source = { ...source, displayMode: 'new' };
+  }
+  return merged;
+}
+
+/**
+ * 应用列表「打开」的显示源归一（design D8）：Flex 保留，其余显示模式改为普通虚拟显示器；
+ * 视频源归为显示源、关闭无窗口，确保本次启动不下发 `--display-id`、摄像头源与 `--no-window`。
+ * 只改本次拼装用的合并副本，不改写配置。返回被改写的 ref，供受保护键集合使用。
+ */
+export function normalizeAppOpenSource(params: Defaults): ReadonlySet<string> {
+  const p = params as unknown as ParamValues;
+  const source = { ...(p.source ?? {}) };
+  if (str(source.displayMode) !== 'flex') source.displayMode = 'new';
+  source.videoSource = 'display';
+  p.source = source;
+  p.record = { ...(p.record ?? {}), noWindow: false };
+  return new Set(['source.displayMode', 'source.videoSource', 'record.noWindow']);
+}
+
 function str(v: unknown): string {
   if (v === null || v === undefined) return '';
   return String(v).trim();
@@ -270,6 +323,17 @@ export function buildArgs(
     if (num(s.displayId) > 0 && !bad('source', 'displayId')) {
       add('source.displayId', `--display-id=${num(s.displayId)}`);
     }
+  }
+
+  // ── 输入法显示策略（--display-ime-policy）──
+  // 只对次级显示器生效（虚拟显示器 / Flex / --display-id>0），且摄像头源下 scrcpy 拒绝该 flag。
+  // 空值 = 不下发；应用打开的虚拟窗口由 session.rs 自动补 local（用户显式设置时尊重原值）。
+  const imePolicy = bad('source', 'displayImePolicy') ? '' : str(s.displayImePolicy);
+  const secondaryDisplay =
+    str(s.videoSource) !== 'camera' &&
+    (str(s.displayMode) === 'new' || isFlex || num(s.displayId) > 0);
+  if (secondaryDisplay && imePolicy) {
+    add('source.displayImePolicy', `--display-ime-policy=${imePolicy}`);
   }
 
   // ── 音频（--no-audio / --audio-source / --audio-codec / --audio-encoder / --audio-dup /

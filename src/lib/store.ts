@@ -3,7 +3,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { getVersion } from '@tauri-apps/api/app';
 import { listen } from '@tauri-apps/api/event';
 import { BUILTIN_DEFAULTS, migrateInputModes, migrateToggleKeys } from './defaults';
-import { buildArgs, mergeParams } from './command';
+import { buildArgs, mergeParams, mergeParamsForApp, normalizeAppOpenSource } from './command';
 import { validateParams, validateOverrideValues, type ParamErrors } from './validate';
 import {
   applyAppearance,
@@ -44,7 +44,6 @@ import {
   type AppUsage,
 } from './appActivity';
 import { decideCloseAction } from './closeAction';
-import { DEFAULT_LAUNCHER_PREFS, launcherOf, withVirtualDisplayDefault } from './launcher';
 import { sortDevices } from './deviceSort';
 import { acceptStatusSequence, reduceDeviceList } from './deviceSnapshot';
 import {
@@ -92,6 +91,7 @@ import type {
   AppConfig,
   AppEntry,
   AppOpenMode,
+  AppParamEntry,
   AppUpdateCheck,
   CompatStatus,
   ConnectRequest,
@@ -414,17 +414,6 @@ export function setUpdateFrequency(frequency: UpdateFrequency): void {
   scheduleSave();
 }
 
-/**
- * 应用启动偏好（应用列表「应用启动」弹窗）：改 `config.launcher`，下次「新窗口打开」生效，去抖落盘。
- * 不碰 `defaults.*` —— 它不是 scrcpy 参数。
- */
-export function setVirtualDisplayDefault(virtualDisplayDefault: boolean): void {
-  config.update((c) =>
-    c ? withVirtualDisplayDefault(c, virtualDisplayDefault) : c,
-  );
-  scheduleSave();
-}
-
 /** 本次运行内是否完成过检查：`launch` 频率据此判断这个启动是否已经查过。 */
 let checkedAtThisSession: number | null = null;
 
@@ -680,6 +669,8 @@ function applyConfig(c: AppConfig): void {
       deviceList: acceptedPrefs,
       defaults: local.defaults,
       overrides,
+      // 应用参数同为前端拥有的第三层取值，去抖窗口内保留本地副本。
+      appParams: local.appParams,
       // 前端拥有的迁移标记同样保留本地：与 defaults 一样，后端返回的快照可能落后于去抖窗口。
       migrations: local.migrations,
       ui: local.ui,
@@ -839,6 +830,120 @@ export function overrideFieldKeys(values: Record<string, unknown> | null | undef
 /** 某台设备的覆盖键集合；覆盖停用或没有取值时为空集。 */
 function overrideKeysOf(entry: OverrideEntry | undefined): ReadonlySet<string> {
   return new Set(isOverrideEnabled(entry) ? overrideFieldKeys(entry?.values) : []);
+}
+
+// ── 应用级参数（第三层作用域，design D1/D2）──────────────────────────
+//
+// 数据模型：`appParams[package] = { values }`，按包名全局保存、跨设备复用；
+// 合并规则为「应用参数 > 设备参数 > 全局参数」。
+
+/** 应用参数表（包名 → { values }）。 */
+export const appParams = derived(
+  config,
+  ($c): Record<string, AppParamEntry> => $c?.appParams ?? {},
+);
+
+/** 某应用的应用参数取值；未启用或未设置时为空对象。 */
+export function appParamsFor(packageName: string): Record<string, unknown> {
+  const entry = get(config)?.appParams?.[packageName];
+  if (entry?.enabled !== true) return {};
+  return (entry.values as Record<string, unknown>) ?? {};
+}
+
+/** 应用参数是否启用（缺省 / 无条目均为未启用）。 */
+export function isAppParamsEnabled(entry: AppParamEntry | undefined): boolean {
+  return entry?.enabled === true;
+}
+
+/** 应用参数是否启用（缺省 / 无条目均为未启用）；应用列表参数按钮圆点据此显示。 */
+export function isAppParamsActive(entry: AppParamEntry | undefined): boolean {
+  return isAppParamsEnabled(entry);
+}
+
+/** 写入某应用参数的一项；写入后去抖落盘。 */
+export function setAppParamValue(
+  packageName: string,
+  group: string,
+  key: string,
+  value: unknown,
+): void {
+  config.update((c) => {
+    if (!c) return c;
+    const prev = c.appParams?.[packageName];
+    const values = {
+      ...((prev?.values as Record<string, Record<string, unknown>>) ?? {}),
+    };
+    values[group] = { ...(values[group] ?? {}), [key]: value };
+    return {
+      ...c,
+      appParams: {
+        ...c.appParams,
+        [packageName]: { enabled: prev?.enabled === true, values },
+      },
+    };
+  });
+  scheduleSave();
+}
+
+/** 整体写入某应用参数；保留原有启用状态。 */
+export function setAppParams(packageName: string, values: Record<string, unknown>): void {
+  config.update((c) => {
+    if (!c) return c;
+    const enabled = c.appParams?.[packageName]?.enabled === true;
+    const next = { ...c.appParams };
+    if (Object.keys(values).length === 0 && !enabled) delete next[packageName];
+    else next[packageName] = { enabled, values };
+    return { ...c, appParams: next };
+  });
+  scheduleSave();
+}
+
+/** 启用 / 停用某应用参数；停用不清值，条目仍然保留。 */
+export function setAppParamsEnabled(packageName: string, enabled: boolean): void {
+  config.update((c) => {
+    if (!c) return c;
+    const prev = c.appParams?.[packageName];
+    const values = (prev?.values as Record<string, unknown>) ?? {};
+    const next = { ...c.appParams };
+    if (!enabled && Object.keys(values).length === 0) delete next[packageName];
+    else next[packageName] = { enabled, values };
+    return { ...c, appParams: next };
+  });
+  scheduleSave();
+}
+
+/** 清空某应用的全部参数（恢复默认）。 */
+export function resetAppParams(packageName: string): void {
+  config.update((c) => {
+    if (!c?.appParams || !(packageName in c.appParams)) return c;
+    const next = { ...c.appParams };
+    delete next[packageName];
+    return { ...c, appParams: next };
+  });
+  scheduleSave();
+}
+
+/** 某设备 + 某应用的生效参数：设备生效参数再叠应用参数（应用可蕴含虚拟显示器）。 */
+export function paramsForApp(deviceId: string, packageName: string): Defaults {
+  return mergeParamsForApp(paramsForDevice(deviceId), appParamsFor(packageName));
+}
+
+/** 该设备打开某应用时要下发的参数：受保护键 = 设备覆盖键 ∪ 应用覆盖键 ∪ 归一键。 */
+function argsForApp(deviceId: string, packageName: string): string[] {
+  const c = get(config);
+  const appValues = appParamsFor(packageName);
+  const keys = new Set<string>([
+    ...overrideKeysOf(c?.overrides?.[deviceId]),
+    ...overrideFieldKeys(appValues),
+  ]);
+  const params = paramsForApp(deviceId, packageName);
+  // 应用列表只有一个「打开」，始终以虚拟显示器启动（design D7 / D8）：
+  // 显示源归一把 Flex 之外的显示模式改为普通虚拟显示器，视频源归为显示源并关闭无窗口。
+  // 被改写的 ref 计入受保护集合，确保 `--display-id`、`--video-source=camera`
+  // 与 `--no-window` 不再下发；取值仍保留在配置里。
+  for (const key of normalizeAppOpenSource(params)) keys.add(key);
+  const errors = validateParams(params as unknown as Record<string, Record<string, unknown>>);
+  return buildArgs(params, errors, keys);
 }
 
 /** 任意设备生效参数上的字段错误（拼装时据此剔除非法值，tasks 7.3）。 */
@@ -1036,8 +1141,9 @@ export function forgetDeviceApps(deviceId: string): void {
 }
 
 /**
- * 打开应用：参数仍按该设备生效参数拼装（与连接、命令预览同源），后端只注入一次性
- * `--start-app`，不写回配置。
+ * 打开应用：`main` 用设备 / 全局参数在主屏会话中打开（已有主屏会话时仅设备侧启动）；
+ * `virtual` 始终按「应用参数 > 设备参数 > 全局参数」以虚拟显示器启动。
+ * 后端只注入一次性 `--start-app`，不写回配置，也不向已有会话注入。
  */
 export async function openDeviceApp(
   deviceId: string,
@@ -1048,8 +1154,7 @@ export async function openDeviceApp(
     deviceId,
     packageName,
     mode,
-    args: argsForDevice(deviceId),
-    virtualDisplay: launcherOf(get(config)).virtualDisplayDefault,
+    args: mode === 'virtual' ? argsForApp(deviceId, packageName) : argsForDevice(deviceId),
   });
   // 打开成功才记账；失败在 openAppCmd 抛出，走到这里的都已启动。
   recordAppLaunch(deviceId, packageName);
@@ -1677,6 +1782,7 @@ export async function initApp(): Promise<void> {
       deviceList: EMPTY_DEVICE_LIST,
       defaults: BUILTIN_DEFAULTS,
       overrides: {},
+      appParams: {},
       migrations: {},
       channels: { proxies: [] },
       // 读配置都失败时用的兜底快照：保留策略取出厂默认（`config::RETENTION_7D`），
@@ -1695,7 +1801,6 @@ export async function initApp(): Promise<void> {
       update: DEFAULT_UPDATE,
       tray: DEFAULT_TRAY,
       externalControl: DEFAULT_EXTERNAL_CONTROL,
-      launcher: DEFAULT_LAUNCHER_PREFS,
     });
   }
   try {

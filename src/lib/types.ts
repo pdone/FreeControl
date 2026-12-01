@@ -175,6 +175,8 @@ export interface SessionInfo {
   startedAt: number;
   /** 实际执行的命令（形如 `scrcpy -s <标识> <参数…>`，与命令预览同构） */
   command: string;
+  /** 是否镜像独立虚拟显示器（`--new-display` / `--flex-display`）。 */
+  virtualDisplay: boolean;
   /** 是否参与自动窗口排列（用户显式指定 `--window-x` / `--window-y` 时为 false） */
   arranged: boolean;
   /**
@@ -226,27 +228,34 @@ export interface AppEntry {
   system: boolean;
 }
 
-export type AppOpenMode = 'newWindow' | 'currentWindow';
+/** 打开方式：`main` 在主屏会话中打开，`virtual` 新建虚拟显示器窗口。 */
+export type AppOpenMode = 'main' | 'virtual';
 
-/** 打开应用：参数由前端按该设备生效参数拼好，后端只注入一次性 `--start-app`。 */
+/** 打开应用：参数由前端按对应路线拼好，后端只注入一次性 `--start-app`。 */
 export interface OpenAppRequest {
   deviceId: string;
   packageName: string;
   mode: AppOpenMode;
   args: string[];
-  /** 「启动应用默认使用虚拟窗口」：镜像主屏时是否以 `--new-display` 启动。 */
-  virtualDisplay: boolean;
 }
 
 export interface OpenAppResult {
+  /** 本次是否启动了新的 scrcpy 窗口（主屏已有会话时只做设备侧启动）。 */
   startedWindow: boolean;
   sessions: SessionInfo[];
   warning: UserError | null;
-  /** 虚拟显示降级、摄像头 / 无窗口提示等 */
+  /** 窗口排列降级等提示 */
   notice: UserMessage | null;
 }
 
 export interface OverrideEntry {
+  enabled: boolean;
+  values: Record<string, unknown>;
+}
+
+/** 单个应用的参数（第三层作用域，按包名全局保存）。 */
+export interface AppParamEntry {
+  /** 是否启用应用参数；缺省按未启用处理。 */
   enabled: boolean;
   values: Record<string, unknown>;
 }
@@ -359,16 +368,6 @@ export interface ExternalControlPrefs {
   lastPort?: number;
 }
 
-/**
- * 应用启动偏好（后端 `config::Launcher`）。
- *
- * 只影响「新窗口打开」在镜像主屏时的默认显示目标，不参与 scrcpy 参数拼装。
- */
-export interface LauncherPrefs {
-  /** 「启动应用默认使用虚拟窗口」：出厂 `true`。 */
-  virtualDisplayDefault: boolean;
-}
-
 export type LocalControlServiceStatus = 'disabled' | 'starting' | 'running' | 'error';
 
 export interface LocalControlRuntimeStatus {
@@ -386,6 +385,8 @@ export interface AppConfig {
   deviceList: DeviceListPrefs;
   defaults: Defaults;
   overrides: Record<string, OverrideEntry>;
+  /** 应用参数表：包名 → 取值；按包名全局，删除设备不清理。 */
+  appParams: Record<string, AppParamEntry>;
   /**
    * 前端数据迁移标记（如 `inputModeDefaults`）：前端拥有，后端透明存储。
    * 缺省空对象表示尚未运行过对应迁移。
@@ -397,8 +398,6 @@ export interface AppConfig {
   update: UpdatePrefs;
   tray: TrayPrefs;
   externalControl: ExternalControlPrefs;
-  /** 应用启动偏好（默认虚拟窗口）。 */
-  launcher: LauncherPrefs;
   /**
    * 主窗口上次退出时的普通几何（物理像素）；后端拥有并维护，前端只读回显，
    * 保存配置时不参与合并。缺省表示尚无保存几何。

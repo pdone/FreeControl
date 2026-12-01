@@ -133,6 +133,26 @@ export const PARAM_GROUPS: ParamGroup[] = [
               'param.source.displayId.detail2',
             ],
           },
+          {
+            key: 'displayImePolicy',
+            labelKey: 'param.source.displayImePolicy.label',
+            type: 'select',
+            options: [
+              { labelKey: 'param.source.displayImePolicy.opt.auto', value: '' },
+              { labelKey: 'param.source.displayImePolicy.opt.local', value: 'local' },
+              { labelKey: 'param.source.displayImePolicy.opt.fallback', value: 'fallback' },
+              { labelKey: 'param.source.displayImePolicy.opt.hide', value: 'hide' },
+            ],
+            // 只对次级显示器生效（doc/scrcpy 的 cli.c：display-id=0 且非 new-display 时拒绝该 flag）。
+            showWhen: (g) =>
+              g.videoSource !== 'camera' &&
+              (g.displayMode === 'new' || g.displayMode === 'flex' || Number(g.displayId) > 0),
+            hintKey: 'param.source.displayImePolicy.hint',
+            detailKeys: [
+              'param.source.displayImePolicy.detail1',
+              'param.source.displayImePolicy.detail2',
+            ],
+          },
         ],
       },
       {

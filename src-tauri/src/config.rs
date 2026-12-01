@@ -258,6 +258,74 @@ pub struct OverrideEntry {
     pub values: serde_json::Value,
 }
 
+/// 单个应用的参数（第三层作用域，design D1）：按包名全局保存，值与设备覆盖同为透明 JSON。
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AppParamEntry {
+    /// 是否启用应用参数：缺字段按「未启用」处理（新条目默认关闭）。
+    #[serde(default)]
+    pub enabled: bool,
+    /// 缺字段时按「没有参数」处理，手工编辑坏一个条目不该让整份配置读不出来。
+    #[serde(default)]
+    pub values: serde_json::Value,
+}
+
+impl AppParamEntry {
+    /// 非法取值（非对象）按空处理 —— 与「缺该节点」等价。
+    fn normalize(&mut self) {
+        if !self.values.is_object() {
+            self.values = empty_object();
+        }
+    }
+
+    /// 未启用且一条取值都没有的条目等同于「未设置」，不落盘；
+    /// 启用但暂无取值需要保留，否则开关状态会在重启后丢失。
+    fn is_empty(&self) -> bool {
+        !self.enabled
+            && self
+                .values
+                .as_object()
+                .map_or(true, |values| values.is_empty())
+    }
+}
+
+/// 应用参数表的宽容读取（design D6）：整节点不是对象、单个条目不是对象、
+/// 包名为空或 `values` 非对象时一律跳过，坏节点不使整份配置失效。
+fn deserialize_app_params<'de, D>(
+    deserializer: D,
+) -> Result<HashMap<String, AppParamEntry>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = serde_json::Value::deserialize(deserializer)?;
+    Ok(app_params_from_value(raw))
+}
+
+fn app_params_from_value(raw: serde_json::Value) -> HashMap<String, AppParamEntry> {
+    let mut out = HashMap::new();
+    let serde_json::Value::Object(map) = raw else {
+        return out;
+    };
+    for (package, entry) in map {
+        if package.trim().is_empty() {
+            continue;
+        }
+        let serde_json::Value::Object(mut fields) = entry else {
+            continue;
+        };
+        let values = fields.remove("values").unwrap_or(serde_json::Value::Null);
+        if !values.is_object() {
+            continue;
+        }
+        let enabled = fields
+            .remove("enabled")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        out.insert(package, AppParamEntry { enabled, values });
+    }
+    out
+}
+
 /// 前端数据迁移标记的缺省值：老配置没有该字段时读成空对象。
 fn empty_object() -> serde_json::Value {
     serde_json::json!({})
@@ -523,30 +591,6 @@ fn normalize_hex(raw: &str) -> Option<String> {
     Some(s.to_ascii_lowercase())
 }
 
-/// 应用启动偏好（`launcher` 段）：应用列表「新窗口打开」默认使用的显示目标。
-///
-/// 这是**启动行为偏好**，与 scrcpy 参数拼装无关：后端只在 `apps.rs` 的显示判定里读取，
-/// 不写入 `defaults` / `overrides`。缺字段时取出厂默认（虚拟窗口），老配置照常可读。
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct Launcher {
-    /// 「启动应用默认使用虚拟窗口」：出厂开启。
-    #[serde(default = "default_true")]
-    pub virtual_display_default: bool,
-}
-
-fn default_true() -> bool {
-    true
-}
-
-impl Default for Launcher {
-    fn default() -> Self {
-        Launcher {
-            virtual_display_default: default_true(),
-        }
-    }
-}
-
 /// 托盘图标样式取值（自描述字符串）。
 ///
 /// 本次只在 Windows 使用，但配置形状保持平台无关：macOS / Linux 后续接入时直接复用，
@@ -756,6 +800,9 @@ pub struct AppConfig {
     /// 设备覆盖表：`deviceId -> OverrideEntry`。
     #[serde(default)]
     pub overrides: HashMap<String, OverrideEntry>,
+    /// 应用参数表：`package -> AppParamEntry`（按包名全局，删除设备不清理）。
+    #[serde(default, deserialize_with = "deserialize_app_params")]
+    pub app_params: HashMap<String, AppParamEntry>,
     /// 前端数据迁移标记（如 `inputModeDefaults`）：前端拥有，后端透明存储。
     /// 缺字段时读成空对象，老配置照常可读。
     #[serde(default = "empty_object")]
@@ -778,9 +825,6 @@ pub struct AppConfig {
     /// 外部控制偏好。缺字段或非法值时默认关闭。
     #[serde(default)]
     pub external_control: ExternalControl,
-    /// 应用启动偏好（默认虚拟窗口）。缺字段时取出厂默认，老配置照常可读。
-    #[serde(default)]
-    pub launcher: Launcher,
     /// 主窗口上次退出时的普通几何。缺字段时按「无保存几何」处理，首次启动仍用默认尺寸。
     #[serde(default)]
     pub window: Option<WindowGeometry>,
@@ -803,6 +847,7 @@ impl AppConfig {
             device_list: DeviceList::default(),
             defaults: serde_json::Value::Null,
             overrides: HashMap::new(),
+            app_params: HashMap::new(),
             migrations: empty_object(),
             channels: Channels::default(),
             logging: Logging::default(),
@@ -810,7 +855,6 @@ impl AppConfig {
             update: Update::default(),
             tray: TrayPrefs::default(),
             external_control: ExternalControl::default(),
-            launcher: Launcher::default(),
             window: None,
         }
     }
@@ -862,6 +906,14 @@ impl AppConfig {
             self.device_list.manual_order.push(id.clone());
         }
         Ok(id)
+    }
+
+    /// 应用参数归一化：丢弃空包名、非对象取值与空取值，坏节点不影响整份配置。
+    fn normalize_app_params(&mut self) {
+        self.app_params.retain(|package, entry| {
+            entry.normalize();
+            !package.trim().is_empty() && !entry.is_empty()
+        });
     }
 
     /// 删除设备：别名映射、参数覆盖、覆盖启停开关与手动顺序成员一并清除。
@@ -1009,6 +1061,8 @@ pub fn load_config_from(path: &Path) -> Result<AppConfig, String> {
     cfg.tray.normalize();
     // 设备排序偏好归一化：旧配置没有该段时按手动 + 登记顺序补齐。
     cfg.device_list.normalize(&cfg.devices);
+    // 应用参数归一化：坏条目与空条目按「未设置」处理。
+    cfg.normalize_app_params();
     Ok(cfg)
 }
 
@@ -1189,13 +1243,14 @@ fn merge_frontend_config(latest: &AppConfig, mut incoming: AppConfig) -> AppConf
         .into_iter()
         .filter(|(id, _)| merged.devices.iter().any(|d| &d.id == id))
         .collect();
+    // 应用参数按包名全局，与设备无关：整份由前端副本覆盖（不随设备增删变化）。
+    merged.app_params = incoming.app_params;
+    merged.normalize_app_params();
     // 前端拥有的迁移标记与 defaults 同等对待：整份由前端副本覆盖。
     merged.migrations = incoming.migrations;
     merged.ui = incoming.ui;
     merged.logging = incoming.logging;
     merged.update = incoming.update;
-    // 应用启动偏好属于前端拥有的设置（与外观/更新同档），整份由前端副本覆盖。
-    merged.launcher = incoming.launcher;
     // 前端写入的托盘偏好照常合并；落盘前再归一化一次，防止手工调用命令写入未知样式。
     incoming.tray.normalize();
     merged.tray = incoming.tray;
@@ -1715,47 +1770,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    #[test]
-    fn launcher_defaults_to_virtual_display_on_when_field_absent() {
-        let dir = unique_temp_dir("launcher-default");
-        fs::create_dir_all(&dir).unwrap();
-        let path = config_path_in(&dir);
-        // 老文件（无 launcher 段）：按出厂开启处理，其余字段照常读出。
-        fs::write(
-            &path,
-            br#"{"devices":[],"defaults":null,"overrides":{},"channels":{"proxies":[]}}"#,
-        )
-        .unwrap();
-
-        let cfg = load_config_from(&path).unwrap();
-
-        assert!(
-            cfg.launcher.virtual_display_default,
-            "老配置无 launcher 段时应出厂开启"
-        );
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn launcher_virtual_display_preference_round_trips() {
-        let dir = unique_temp_dir("launcher-round");
-        fs::create_dir_all(&dir).unwrap();
-        let path = config_path_in(&dir);
-
-        let mut cfg = AppConfig::fresh();
-        cfg.launcher.virtual_display_default = false;
-        save_config_to(&path, &cfg).unwrap();
-
-        let loaded = load_config_from(&path).unwrap();
-        assert!(!loaded.launcher.virtual_display_default);
-
-        // 落盘结构里带 launcher 段（不是只在内存里）。
-        let raw = fs::read_to_string(&path).unwrap();
-        assert!(raw.contains("\"launcher\""));
-        assert!(raw.contains("\"virtualDisplayDefault\""));
-        let _ = fs::remove_dir_all(&dir);
-    }
-
     // ── tasks 5.2：去抖 + 原子替换 ──────────────────────────────
 
     #[test]
@@ -1986,6 +2000,98 @@ mod tests {
         assert_eq!(entry.values["video"]["maxFps"], 30);
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    // ── 应用参数（app-launch-per-app-params）────────────────────
+
+    #[test]
+    fn missing_app_params_reads_as_empty() {
+        let dir = unique_temp_dir("app-params-none");
+        fs::create_dir_all(&dir).unwrap();
+        let path = config_path_in(&dir);
+        fs::write(
+            &path,
+            br#"{"devices":[],"defaults":null,"overrides":{},"channels":{"proxies":[]}}"#,
+        )
+        .unwrap();
+
+        let cfg = load_config_from(&path).unwrap();
+
+        assert!(cfg.app_params.is_empty(), "缺该节点应按「没有应用参数」处理");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn app_params_survive_restart() {
+        let dir = unique_temp_dir("app-params");
+        let path = config_path_in(&dir);
+
+        let mut cfg = load_config_from(&path).unwrap();
+        cfg.app_params.insert(
+            "com.example.video".to_string(),
+            AppParamEntry {
+                enabled: true,
+                values: serde_json::json!({ "video": { "bitrate": 8 }, "source": { "newDisplayRes": "1280x720" } }),
+            },
+        );
+        save_config_to(&path, &cfg).unwrap();
+
+        let reloaded = load_config_from(&path).unwrap();
+        let entry = reloaded
+            .app_params
+            .get("com.example.video")
+            .expect("应用参数应随配置一起保留");
+        assert_eq!(entry.values["video"]["bitrate"], 8);
+        assert_eq!(entry.values["source"]["newDisplayRes"], "1280x720");
+        assert!(entry.enabled, "应用参数启用状态应随配置一起保留");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn malformed_app_params_reads_as_empty() {
+        let cases: [&[u8]; 4] = [
+            // 整节点不是对象。
+            br#"{"devices":[],"defaults":null,"overrides":{},"channels":{"proxies":[]},"appParams":[]}"#,
+            // 单个条目不是对象。
+            br#"{"devices":[],"defaults":null,"overrides":{},"channels":{"proxies":[]},"appParams":{"a":"x"}}"#,
+            // values 不是对象。
+            br#"{"devices":[],"defaults":null,"overrides":{},"channels":{"proxies":[]},"appParams":{"a":{"values":"bad"}}}"#,
+            // values 为空对象：等同未设置。
+            br#"{"devices":[],"defaults":null,"overrides":{},"channels":{"proxies":[]},"appParams":{"a":{"values":{}}}}"#,
+        ];
+        for raw in cases {
+            let dir = unique_temp_dir("app-params-bad");
+            fs::create_dir_all(&dir).unwrap();
+            let path = config_path_in(&dir);
+            fs::write(&path, raw).unwrap();
+
+            let cfg = load_config_from(&path).unwrap();
+
+            assert!(cfg.app_params.is_empty(), "非法结构与空取值都按空处理");
+            let _ = fs::remove_dir_all(&dir);
+        }
+    }
+
+    #[test]
+    fn removing_device_keeps_app_params() {
+        let mut cfg = AppConfig::fresh();
+        let id = cfg.upsert_device(usb("", "A", "S1")).unwrap();
+        cfg.app_params.insert(
+            "com.example.video".to_string(),
+            AppParamEntry {
+                enabled: true,
+                values: serde_json::json!({ "video": { "maxFps": 30 } }),
+            },
+        );
+
+        assert!(cfg.remove_device(&id));
+
+        assert!(
+            cfg.app_params.contains_key("com.example.video"),
+            "应用参数按包名全局保存，删除设备不得清除"
+        );
     }
 
     #[test]

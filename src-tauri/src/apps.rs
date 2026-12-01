@@ -6,12 +6,11 @@
 //! 超时给足，并避免在进程退出后才读管道造成死锁。
 //!
 //! 打开方式：
-//! - 「新窗口打开」走 `session::start_session(..., allow_existing = true)`，用该设备生效参数
-//!   再起一条 scrcpy，并临时追加 `--start-app=<包名>`；不写配置。镜像主屏时默认改用独立
-//!   虚拟显示器（偏好「启动应用默认使用虚拟窗口」开启），见 `apply_virtual_display`。
-//! - 「打开」（当前窗口）在该设备已有窗口时用 adb 在设备侧启动应用；没有窗口时按新窗口路径
-//!   启动一条。虚拟显示器无法从外部定位，降级为新窗口；摄像头 / 无窗口会话改为设备侧启动
-//!   并提示当前会话不显示设备屏幕。
+//! - 「打开」：设备已有主屏会话时，用 adb 在设备侧启动应用；没有主屏会话时，按设备 / 全局
+//!   参数启动一条主屏镜像会话并临时追加 `--start-app`。
+//! - 「新窗口打开」：始终走 `session::start_session(..., allow_existing = true)` 新建一条虚拟
+//!   显示器会话，并临时追加 `--start-app`；显示源由前端归一为 `--new-display`（Flex 保留）。
+//! 两者都不写配置；虚拟窗口在已有主屏会话并存时剥离 `--no-vd-destroy-content`。
 
 use crate::assets::{self, ADB_BIN};
 use crate::config::{Device, KIND_WIFI};
@@ -52,27 +51,21 @@ pub struct AppEntry {
 pub struct OpenAppRequest {
     pub device_id: String,
     pub package_name: String,
-    /// `newWindow` / `currentWindow`
+    /// `main`：在主屏会话中打开；`virtual`：新建虚拟显示器窗口。
     pub mode: String,
+    /// 前端按对应路线拼好的参数。
     pub args: Vec<String>,
-    /// 「启动应用默认使用虚拟窗口」：镜像主屏时是否以 `--new-display` 启动。
-    #[serde(default = "default_virtual_display")]
-    pub virtual_display: bool,
-}
-
-fn default_virtual_display() -> bool {
-    true
 }
 
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenAppResult {
-    /// 本次是否启动了新的 scrcpy 窗口（当前窗口打开可能只做设备侧启动）。
+    /// 本次是否启动了新的 scrcpy 窗口（主屏已有会话时只做设备侧启动）。
     pub started_window: bool,
     pub sessions: Vec<SessionInfo>,
     /// 会话已启动但最近启动时间未保存
     pub warning: Option<UserError>,
-    /// 降级 / 提示（虚拟显示降级、摄像头或无窗口会话等）
+    /// 窗口排列降级等提示
     pub notice: Option<UserMessage>,
 }
 
@@ -82,7 +75,7 @@ pub async fn list_device_apps(app: AppHandle, device_id: String) -> Result<Vec<A
     run_blocking(move || list_blocking(&app, &device_id)).await
 }
 
-/// 打开应用（新窗口 / 当前窗口）。
+/// 打开应用：在主屏会话中打开，或新建虚拟显示器窗口。
 #[tauri::command]
 pub async fn open_app(app: AppHandle, request: OpenAppRequest) -> Result<OpenAppResult, UserError> {
     run_blocking(move || open_blocking(&app, request)).await
@@ -128,126 +121,106 @@ fn open_blocking(app: &AppHandle, request: OpenAppRequest) -> Result<OpenAppResu
     }
     let state = app.state::<AppState>();
     let device = session::find_device(&state, &request.device_id)?;
-
     match request.mode.as_str() {
-        "currentWindow" => {
-            let active = session::active_records(&state, &request.device_id);
-            if !active.is_empty() {
-                let choice = choose_display(&active);
-                if choice == DisplayChoice::NewVirtual {
-                    let args = with_start_app(request.args, &package);
-                    let started = session::start_session(app, &device, args, true)?;
-                    return finish(
-                        app,
-                        started,
-                        true,
-                        Some(UserMessage::new(codes::APPS_FALLBACK_NEW_WINDOW)),
-                    );
-                }
-                let dir = environment_dir(app)?;
-                let connection_id = active[0].connection_id.clone();
-                let display = match choice {
-                    DisplayChoice::Display(id) => Some(id),
-                    _ => None,
-                };
-                launch_activity(&dir, &connection_id, &package, display)?;
-                let notice = (choice == DisplayChoice::Headless)
-                    .then(|| UserMessage::new(codes::APPS_HEADLESS_NOTICE));
-                logger::info(
-                    "apps",
-                    format!(
-                        "当前窗口打开「{}」（设备「{}」，连接标识 {}）",
-                        package, device.alias, connection_id
-                    ),
-                );
-                return Ok(OpenAppResult {
-                    started_window: false,
-                    sessions: session::session_infos(&state),
-                    warning: None,
-                    notice,
-                });
-            }
-        }
-        "newWindow" => {}
-        other => {
-            return Err(UserError::new(codes::APPS_OPEN_FAILED)
-                .with_detail(format!("未知的打开方式：{other}")))
-        }
+        "main" => open_in_main(app, &state, &device, request.args, &package),
+        "virtual" => open_in_virtual(app, &state, &device, request.args, &package),
+        other => Err(UserError::new(codes::APPS_OPEN_FAILED)
+            .with_detail(format!("未知的打开方式：{other}"))),
     }
+}
 
-    if has_flag(&request.args, "--no-control") {
-        return Err(UserError::new(codes::APPS_CONTROL_DISABLED));
-    }
-    let args = with_start_app(request.args, &package);
-    let existing: Vec<Vec<String>> = session::active_records(&state, &request.device_id)
-        .into_iter()
-        .map(|r| r.args)
-        .collect();
-    let (args, virtual_reason) =
-        apply_virtual_display(args, &existing, request.virtual_display);
-    if let Some(reason) = virtual_reason {
+/// 「打开」：已有主屏会话时用 adb 在设备侧启动；没有时按提供的主屏参数新建一条会话。
+fn open_in_main(
+    app: &AppHandle,
+    state: &AppState,
+    device: &Device,
+    args: Vec<String>,
+    package: &str,
+) -> Result<OpenAppResult, UserError> {
+    let active = session::active_records(state, &device.id);
+    if let Some(record) = active.iter().find(|r| !is_virtual_display(&r.args)) {
+        let dir = environment_dir(app)?;
+        let display = flag_value(&record.args, "--display-id")
+            .and_then(|v| v.parse::<i32>().ok())
+            .filter(|id| *id > 0);
+        launch_activity(&dir, &record.connection_id, package, display)?;
         logger::info(
             "apps",
             format!(
-                "应用「{}」在独立虚拟显示器打开（{}）",
-                package,
-                match reason {
-                    VirtualReason::Preference => "偏好：启动应用默认使用虚拟窗口",
-                    VirtualReason::SharedMain => "与已有镜像主屏会话并存",
-                }
+                "主屏窗口中打开「{}」（设备「{}」，连接标识 {}）",
+                package, device.alias, record.connection_id
             ),
         );
+        return finish(app, None, false, None);
     }
-    let started = session::start_session(app, &device, args, true)?;
-    finish(app, started, true, None)
+
+    let args = with_start_app(args, package);
+    let started = session::start_session(app, device, args, true)?;
+    finish(app, None, true, Some(started))
 }
 
-/// 「新窗口打开」改用虚拟显示器的原因（用于 info 日志）。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum VirtualReason {
-    /// 偏好「启动应用默认使用虚拟窗口」开启。
-    Preference,
-    /// 偏好关闭，但已有会话镜像主屏（沿用既有隔离规则）。
-    SharedMain,
-}
-
-/// 「新窗口打开」的显示目标判定。
-///
-/// 仅在本次显示选择为镜像主屏时介入：偏好开启时无条件改用 `--new-display`；
-/// 偏好关闭时沿用旧规则（与已有镜像主屏会话并存才虚拟化）。
-/// `--no-vd-destroy-content` 只在「与已有主屏会话并存」时剔除：保留它会在关闭窗口时把应用
-/// 移到主屏，从而带走已开的主屏窗口；无并存时它是用户显式要求的关闭保留行为。
-fn apply_virtual_display(
+/// 「新窗口打开」：始终新建一条虚拟显示器会话。
+fn open_in_virtual(
+    app: &AppHandle,
+    state: &AppState,
+    device: &Device,
     args: Vec<String>,
-    existing: &[Vec<String>],
-    default_virtual: bool,
-) -> (Vec<String>, Option<VirtualReason>) {
-    if display_choice(&args) != DisplayChoice::Main {
-        return (args, None);
+    package: &str,
+) -> Result<OpenAppResult, UserError> {
+    if has_flag(&args, "--no-control") {
+        return Err(UserError::new(codes::APPS_CONTROL_DISABLED));
     }
-    let shares_main = existing
-        .iter()
-        .any(|a| display_choice(a) == DisplayChoice::Main);
-    let reason = if default_virtual {
-        VirtualReason::Preference
-    } else if shares_main {
-        VirtualReason::SharedMain
-    } else {
-        return (args, None);
-    };
-    let mut out = args;
-    if shares_main {
-        out.retain(|a| a != "--no-vd-destroy-content");
+    let existing: Vec<Vec<String>> = session::active_records(state, &device.id)
+        .into_iter()
+        .map(|r| r.args)
+        .collect();
+    let mut args = with_start_app(args, package);
+    if strip_no_vd_destroy_if_sharing_main(&mut args, &existing) {
+        logger::info(
+            "apps",
+            format!("应用「{package}」与已有镜像主屏会话并存，已剥离 --no-vd-destroy-content"),
+        );
     }
-    out.push("--new-display".to_string());
-    (out, Some(reason))
+    let started = session::start_session(app, device, args, true)?;
+    finish(app, None, true, Some(started))
+}
+
+fn is_virtual_display(args: &[String]) -> bool {
+    has_flag(args, "--new-display") || has_flag(args, "--flex-display")
+}
+
+/// 会话是否镜像物理主屏：非虚拟显示器、非指定显示、非摄像头、非无窗口。
+fn mirrors_main_display(args: &[String]) -> bool {
+    !has_flag(args, "--new-display")
+        && !has_flag(args, "--flex-display")
+        && !matches!(
+            flag_value(args, "--display-id").and_then(|v| v.parse::<i32>().ok()),
+            Some(id) if id > 0
+        )
+        && flag_value(args, "--video-source") != Some("camera")
+        && !has_flag(args, "--no-window")
+}
+
+/// 已有镜像主屏会话并存时剔除 `--no-vd-destroy-content`（返回是否剔除）。
+///
+/// 保留它会在关闭虚拟窗口时把应用移到主屏，从而带走已开的主屏窗口；无主屏会话并存时
+/// 它仍是用户显式要求的关闭保留行为。
+fn strip_no_vd_destroy_if_sharing_main(args: &mut Vec<String>, existing: &[Vec<String>]) -> bool {
+    if !args.iter().any(|a| a == "--no-vd-destroy-content") {
+        return false;
+    }
+    if !existing.iter().any(|a| mirrors_main_display(a)) {
+        return false;
+    }
+    args.retain(|a| a != "--no-vd-destroy-content");
+    true
 }
 
 fn finish(
     app: &AppHandle,
-    started: session::StartOutcome,
-    started_window: bool,
     notice: Option<UserMessage>,
+    started_window: bool,
+    started: Option<session::StartOutcome>,
 ) -> Result<OpenAppResult, UserError> {
     let state = app.state::<AppState>();
     let sessions = session::session_infos(&state);
@@ -255,13 +228,13 @@ fn finish(
     device::publish_status(app);
     let notice = notice.or_else(|| {
         started
-            .reused
-            .then(|| UserMessage::new(codes::SESSION_WINDOW_ARRANGEMENT_DEGRADED))
+            .as_ref()
+            .and_then(|s| s.reused.then(|| UserMessage::new(codes::SESSION_WINDOW_ARRANGEMENT_DEGRADED)))
     });
     Ok(OpenAppResult {
         started_window,
         sessions,
-        warning: started.time_warning,
+        warning: started.and_then(|s| s.time_warning),
         notice,
     })
 }
@@ -553,49 +526,6 @@ fn flag_value<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
     None
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum DisplayChoice {
-    Main,
-    Display(i32),
-    NewVirtual,
-    Headless,
-}
-
-fn display_choice(args: &[String]) -> DisplayChoice {
-    if flag_value(args, "--video-source") == Some("camera") || has_flag(args, "--no-window") {
-        return DisplayChoice::Headless;
-    }
-    if has_flag(args, "--new-display") || has_flag(args, "--flex-display") {
-        return DisplayChoice::NewVirtual;
-    }
-    if let Some(id) = flag_value(args, "--display-id").and_then(|v| v.parse::<i32>().ok()) {
-        if id > 0 {
-            return DisplayChoice::Display(id);
-        }
-    }
-    DisplayChoice::Main
-}
-
-fn choose_display(sessions: &[session::SessionRecord]) -> DisplayChoice {
-    let choices: Vec<DisplayChoice> = sessions
-        .iter()
-        .map(|s| display_choice(&s.args))
-        .collect();
-    if choices.contains(&DisplayChoice::Main) {
-        return DisplayChoice::Main;
-    }
-    if let Some(DisplayChoice::Display(id)) = choices
-        .iter()
-        .find(|c| matches!(c, DisplayChoice::Display(_)))
-    {
-        return DisplayChoice::Display(*id);
-    }
-    if choices.contains(&DisplayChoice::NewVirtual) {
-        return DisplayChoice::NewVirtual;
-    }
-    DisplayChoice::Headless
-}
-
 fn valid_package(package: &str) -> bool {
     !package.is_empty()
         && package.split('.').all(|seg| {
@@ -655,9 +585,8 @@ fn launch_activity(
     let out = device::run_captured(&adb, &resolve_args, ADB_TIMEOUT)
         .map_err(|e| UserError::new(codes::APPS_OPEN_FAILED).with_detail(e))?;
     let component = parse_component(&out).ok_or_else(|| {
-        UserError::new(codes::APPS_ACTIVITY_NOT_FOUND).with_detail(format!(
-            "无法解析 {package} 的启动 Activity"
-        ))
+        UserError::new(codes::APPS_ACTIVITY_NOT_FOUND)
+            .with_detail(format!("无法解析 {package} 的启动 Activity"))
     })?;
 
     let mut args: Vec<String> = vec![
@@ -762,141 +691,56 @@ mod tests {
     }
 
     #[test]
-    fn classifies_display_targets() {
-        assert_eq!(
-            display_choice(&["--display-id=2".to_string()]),
-            DisplayChoice::Display(2)
-        );
-        assert_eq!(
-            display_choice(&["--new-display=1920x1080".to_string()]),
-            DisplayChoice::NewVirtual
-        );
-        assert_eq!(
-            display_choice(&["--video-source=camera".to_string()]),
-            DisplayChoice::Headless
-        );
-        assert_eq!(
-            display_choice(&["--no-window".to_string()]),
-            DisplayChoice::Headless
-        );
-        assert_eq!(display_choice(&[]), DisplayChoice::Main);
+    fn classifies_main_display_sessions() {
+        assert!(mirrors_main_display(&["--max-fps=30".to_string()]));
+        assert!(mirrors_main_display(&["--video-source=display".to_string()]));
+        assert!(!mirrors_main_display(&["--new-display".to_string()]));
+        assert!(!mirrors_main_display(&[
+            "--new-display=1920x1080".to_string()
+        ]));
+        assert!(!mirrors_main_display(&["--flex-display".to_string()]));
+        assert!(!mirrors_main_display(&["--display-id=2".to_string()]));
+        assert!(mirrors_main_display(&["--display-id=0".to_string()]));
+        assert!(!mirrors_main_display(&[
+            "--video-source=camera".to_string()
+        ]));
+        assert!(!mirrors_main_display(&["--no-window".to_string()]));
     }
 
     #[test]
-    fn preference_on_virtualizes_even_without_running_sessions() {
-        let main = vec!["--start-app=com.example".to_string()];
-        let (out, reason) = apply_virtual_display(main, &[], true);
-        assert_eq!(
-            out,
-            vec![
-                "--start-app=com.example".to_string(),
-                "--new-display".to_string()
-            ]
-        );
-        assert_eq!(reason, Some(VirtualReason::Preference));
-
-        // 没有主屏会话并存时保留用户显式要求的「关闭保留内容」。
-        let keep = vec![
-            "--no-vd-destroy-content".to_string(),
-            "--start-app=com.example".to_string(),
-        ];
-        let (out, _) = apply_virtual_display(keep, &[], true);
-        assert_eq!(
-            out,
-            vec![
-                "--no-vd-destroy-content".to_string(),
-                "--start-app=com.example".to_string(),
-                "--new-display".to_string()
-            ]
-        );
-    }
-
-    #[test]
-    fn shared_main_display_virtualizes_and_strips_destroy_content() {
-        let args = vec![
+    fn strips_destroy_content_only_when_sharing_main() {
+        let mut args = vec![
             "--no-audio".to_string(),
             "--no-vd-destroy-content".to_string(),
+            "--new-display".to_string(),
             "--start-app=com.example".to_string(),
         ];
-        let existing = [vec!["--max-fps=30".to_string()]];
+        // 已有镜像主屏会话：剥离关闭保留内容。
+        assert!(strip_no_vd_destroy_if_sharing_main(
+            &mut args,
+            &[vec!["--max-fps=30".to_string()]]
+        ));
+        assert!(!args.iter().any(|a| a == "--no-vd-destroy-content"));
+        assert!(args.iter().any(|a| a == "--new-display"));
 
-        let (out, reason) = apply_virtual_display(args, &existing, true);
-        assert_eq!(
-            out,
-            vec![
-                "--no-audio".to_string(),
-                "--start-app=com.example".to_string(),
-                "--new-display".to_string()
-            ]
-        );
-        assert_eq!(reason, Some(VirtualReason::Preference));
-
-        // 偏好关闭时维持旧规则：与已有主屏会话并存才虚拟化并剔除保留内容。
-        let (out, reason) = apply_virtual_display(
-            vec![
-                "--no-vd-destroy-content".to_string(),
-                "--start-app=com.example".to_string(),
-            ],
-            &existing,
-            false,
-        );
-        assert_eq!(
-            out,
-            vec![
-                "--start-app=com.example".to_string(),
-                "--new-display".to_string()
-            ]
-        );
-        assert_eq!(reason, Some(VirtualReason::SharedMain));
-    }
-
-    #[test]
-    fn preference_off_keeps_args_without_shared_main_display() {
-        let main = vec!["--start-app=com.example".to_string()];
-        // 没有已有会话：偏好关闭时照旧镜像主屏。
-        assert_eq!(apply_virtual_display(main.clone(), &[], false), (main.clone(), None));
-        // 已有会话镜像的不是主屏：互不干扰。
-        assert_eq!(
-            apply_virtual_display(main.clone(), &[vec!["--display-id=2".to_string()]], false),
-            (main.clone(), None)
-        );
-        assert_eq!(
-            apply_virtual_display(
-                main.clone(),
-                &[vec!["--new-display".to_string()], vec!["--no-window".to_string()]],
-                false
-            ),
-            (main, None)
-        );
-    }
-
-    #[test]
-    fn explicit_display_choices_are_not_rewritten() {
-        let cases = vec![
-            vec![
-                "--new-display=1920x1080".to_string(),
-                "--start-app=com.example".to_string(),
-            ],
-            vec![
-                "--new-display".to_string(),
-                "--flex-display".to_string(),
-                "--start-app=com.example".to_string(),
-            ],
-            vec![
-                "--display-id=2".to_string(),
-                "--start-app=com.example".to_string(),
-            ],
-            vec![
-                "--video-source=camera".to_string(),
-                "--start-app=com.example".to_string(),
-            ],
-            vec!["--no-window".to_string(), "--start-app=com.example".to_string()],
+        // 没有主屏会话：保留用户显式要求的关闭保留内容。
+        let mut keep = vec![
+            "--no-vd-destroy-content".to_string(),
+            "--new-display".to_string(),
         ];
-        for args in cases {
-            let (out, reason) = apply_virtual_display(args.clone(), &[vec![]], true);
-            assert_eq!(out, args, "显式显示选择不应被偏好改写");
-            assert_eq!(reason, None);
-        }
+        assert!(!strip_no_vd_destroy_if_sharing_main(
+            &mut keep,
+            &[vec!["--new-display".to_string()]]
+        ));
+        assert!(keep.iter().any(|a| a == "--no-vd-destroy-content"));
+
+        // 参数里本来就没有该项：不改写。
+        let mut none = vec!["--new-display".to_string()];
+        assert!(!strip_no_vd_destroy_if_sharing_main(
+            &mut none,
+            &[vec!["--max-fps=30".to_string()]]
+        ));
+        assert_eq!(none, vec!["--new-display".to_string()]);
     }
 
     #[test]
@@ -919,6 +763,14 @@ com.android.settings/.MainSettings\n";
             parse_component(out).as_deref(),
             Some("com.android.settings/.MainSettings")
         );
+    }
+
+    #[test]
+    fn detects_virtual_sessions() {
+        assert!(is_virtual_display(&["--new-display".to_string()]));
+        assert!(is_virtual_display(&["--flex-display".to_string()]));
+        assert!(!is_virtual_display(&["--display-id=2".to_string()]));
+        assert!(!is_virtual_display(&["--start-app=com.example".to_string()]));
     }
 
     #[test]
@@ -957,35 +809,5 @@ com.android.settings/.MainSettings\n";
             apps[0].name,
             apps[0].package
         );
-    }
-
-    /// 真机只读校验：Activity 解析（不执行 am start，避免在设备上打开应用）。
-    #[test]
-    #[ignore = "需要真实 scrcpy 运行环境与已授权设备"]
-    fn real_device_activity_resolution() {
-        let Some((dir, serial)) = real_env() else {
-            eprintln!("skip: set FC_TEST_SCRCPY_DIR and FC_TEST_SERIAL");
-            return;
-        };
-        let adb = dir.join(ADB_BIN);
-        let args = [
-            "-s",
-            serial.as_str(),
-            "shell",
-            "cmd",
-            "package",
-            "resolve-activity",
-            "--brief",
-            "--components",
-            "-a",
-            "android.intent.action.MAIN",
-            "-c",
-            "android.intent.category.LAUNCHER",
-            "com.android.settings",
-        ];
-        let out = device::run_captured(&adb, &args, ADB_TIMEOUT).expect("resolve-activity 应能执行");
-        let component = parse_component(&out).expect("应解析出启动组件");
-        assert!(valid_component(&component));
-        eprintln!("resolved component: {component}");
     }
 }

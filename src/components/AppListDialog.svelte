@@ -9,19 +9,18 @@
     appLists,
     appListLoading,
     appListErrors,
+    appParams,
+    isAppParamsActive,
     appPins,
     appUsage,
-    config,
     loadDeviceApps,
     openDeviceApp,
     setAppFixed,
-    setVirtualDisplayDefault,
     appSortMode,
     appSortDirections,
     setAppSort,
     type AppSortMode,
   } from '../lib/store';
-  import { DEFAULT_LAUNCHER_PREFS } from '../lib/launcher';
   import { sortAppEntries } from '../lib/appSort';
   import { t, resolvedLang } from '../lib/i18n';
   import { errorTextOf } from '../lib/message';
@@ -42,8 +41,9 @@
     AlertTriangle,
     Pin,
     PinOff,
-    Settings,
+    SlidersHorizontal,
   } from 'lucide-svelte';
+  import AppParamsDialog from './AppParamsDialog.svelte';
 
   export let deviceId: string;
 
@@ -52,11 +52,12 @@
   let expanded = false;
   let keyword = '';
   let sortOpen = false;
-  let launchSettingsOpen = false;
   let sortActive = 0;
   let sortEl: HTMLDivElement;
   let sortTrigger: HTMLButtonElement;
   let pendingKey: string | null = null;
+  /** 正在编辑参数的应用；非空时叠加应用参数弹窗。 */
+  let paramsTarget: AppEntry | null = null;
   let feedback = '';
   let notice = '';
   let actionError: unknown = null;
@@ -93,10 +94,6 @@
         : $appSortMode === 'name'
           ? $t('appList.sort.name')
           : $t('appList.sort.package');
-  // 启动偏好落在 config.launcher，供「新窗口打开」随请求下发；缺字段按出厂开启。
-  $: virtualDisplayDefault =
-    $config?.launcher?.virtualDisplayDefault ??
-    DEFAULT_LAUNCHER_PREFS.virtualDisplayDefault;
   $: currentDirection = sortOptions.find((o) => o.value === $appSortMode)?.direction ?? null;
 
   $: pinnedSet = new Set($appPins[deviceId] ?? []);
@@ -120,10 +117,6 @@
 
   function toggleFixed(pkg: string): void {
     setAppFixed(deviceId, pkg, !($appPins[deviceId] ?? []).includes(pkg));
-  }
-
-  function toggleVirtualDisplay(e: Event): void {
-    setVirtualDisplayDefault((e.currentTarget as HTMLInputElement).checked);
   }
 
   function chooseSort(mode: AppSortMode): void {
@@ -205,8 +198,8 @@
   function onKeydown(e: KeyboardEvent): void {
     if (e.key !== 'Escape') return;
     // 第三级弹窗先关：Esc 不应连带关掉应用列表。
-    if (launchSettingsOpen) {
-      launchSettingsOpen = false;
+    if (paramsTarget) {
+      paramsTarget = null;
       return;
     }
     if (sortOpen) {
@@ -228,19 +221,18 @@
 
   async function open(entry: AppEntry, mode: AppOpenMode): Promise<void> {
     if (pendingKey) return;
-    const key = `${entry.package}:${mode}`;
-    pendingKey = key;
+    pendingKey = `${entry.package}:${mode}`;
     feedback = '';
     notice = '';
     actionError = null;
     try {
       const res = await openDeviceApp(deviceId, entry.package, mode);
       feedback =
-        mode === 'newWindow'
-          ? $t('appList.feedback.newWindow', { name: entry.name })
+        mode === 'virtual'
+          ? $t('appList.feedback.virtual', { name: entry.name })
           : res.startedWindow
-            ? $t('appList.feedback.started', { name: entry.name })
-            : $t('appList.feedback.current', { name: entry.name });
+            ? $t('appList.feedback.mainStarted', { name: entry.name })
+            : $t('appList.feedback.mainCurrent', { name: entry.name });
       if (res.notice) notice = errorTextOf(res.notice, $t);
       // 打开成功后弹窗保持：只更新反馈，由用户手动关闭，便于连续打开多个应用。
     } catch (e) {
@@ -364,18 +356,6 @@
           <RefreshCw />
           {$t('appList.refresh')}
         </button>
-
-        <button
-          class="btn ghost sm al-settings"
-          type="button"
-          aria-label={$t('appList.launch.settingsTip')}
-          aria-haspopup="dialog"
-          aria-expanded={launchSettingsOpen}
-          use:tip={$t('appList.launch.settingsTip')}
-          on:click={() => (launchSettingsOpen = true)}
-        >
-          <Settings />
-        </button>
       </div>
 
       {#if feedback}
@@ -417,6 +397,7 @@
         {:else if cached}
           {#each filtered as entry, i (entry.package)}
             {@const fixed = pinnedSet.has(entry.package)}
+            {@const paramsOn = isAppParamsActive($appParams[entry.package])}
             {#if showGroups && i === 0}
               <div class="al-group-label">{$t('appList.pinnedGroup')}</div>
             {/if}
@@ -441,36 +422,48 @@
               </span>
               <span class="al-actions">
                 <button
+                  class="btn ghost sm al-params"
+                  class:params-on={paramsOn}
+                  type="button"
+                  aria-label={$t('appList.paramsTip')}
+                  aria-haspopup="dialog"
+                  use:tip={paramsOn ? $t('appList.paramsActive') : $t('appList.paramsTip')}
+                  on:click={() => (paramsTarget = entry)}
+                >
+                  <SlidersHorizontal />
+                  {$t('appList.params')}
+                </button>
+                <button
                   class="btn ghost sm"
-                  class:busy={pendingKey === `${entry.package}:currentWindow`}
+                  class:busy={pendingKey === `${entry.package}:main`}
                   type="button"
                   disabled={pendingKey !== null}
-                  aria-label={$t('appList.openCurrent')}
-                  use:tip={$t('appList.openCurrentTip')}
-                  on:click={() => open(entry, 'currentWindow')}
+                  aria-label={$t('appList.openMain')}
+                  use:tip={$t('appList.openMainTip')}
+                  on:click={() => open(entry, 'main')}
                 >
-                  {#if pendingKey === `${entry.package}:currentWindow`}
+                  {#if pendingKey === `${entry.package}:main`}
                     <span class="status-spinner" aria-hidden="true"></span>
                   {:else}
                     <Monitor />
                   {/if}
-                  {$t('appList.openCurrent')}
+                  {$t('appList.openMain')}
                 </button>
                 <button
                   class="btn ghost sm"
-                  class:busy={pendingKey === `${entry.package}:newWindow`}
+                  class:busy={pendingKey === `${entry.package}:virtual`}
                   type="button"
                   disabled={pendingKey !== null}
-                  aria-label={$t('appList.openNew')}
-                  use:tip={$t('appList.openNewTip')}
-                  on:click={() => open(entry, 'newWindow')}
+                  aria-label={$t('appList.openVirtual')}
+                  use:tip={$t('appList.openVirtualTip')}
+                  on:click={() => open(entry, 'virtual')}
                 >
-                  {#if pendingKey === `${entry.package}:newWindow`}
+                  {#if pendingKey === `${entry.package}:virtual`}
                     <span class="status-spinner" aria-hidden="true"></span>
                   {:else}
                     <AppWindow />
                   {/if}
-                  {$t('appList.openNew')}
+                  {$t('appList.openVirtual')}
                 </button>
               </span>
             </div>
@@ -480,47 +473,11 @@
     </div>
   </div>
 
-  {#if launchSettingsOpen}
-    <div class="overlay dp-overlay al-sub-overlay show" transition:fade={DIALOG_FADE}>
-      <div
-        class="overlay-backdrop"
-        role="presentation"
-        use:backdropClose={() => (launchSettingsOpen = false)}
-      />
-      <div
-        class="modal al-sub-modal"
-        transition:dialogScale={DIALOG_SCALE}
-        role="dialog"
-        aria-modal="true"
-        aria-label={$t('appList.launch.title')}
-      >
-        <header class="al-sub-head">
-          <span class="al-sub-title"><Settings /> {$t('appList.launch.title')}</span>
-          <button
-            class="dp-icon-btn"
-            type="button"
-            aria-label={$t('about.close')}
-            on:click={() => (launchSettingsOpen = false)}
-          >
-            <X />
-          </button>
-        </header>
-        <div class="al-sub-body">
-          <div class="toggle">
-            <span class="t-label">{$t('appList.launch.virtualDisplay')}</span>
-            <label class="switch">
-              <input
-                type="checkbox"
-                checked={virtualDisplayDefault}
-                on:change={toggleVirtualDisplay}
-              />
-              <span class="slider"></span>
-            </label>
-          </div>
-          <p class="al-sub-hint">{$t('appList.launch.help1')}</p>
-          <p class="al-sub-hint">{$t('appList.launch.help2')}</p>
-        </div>
-      </div>
-    </div>
+  {#if paramsTarget}
+    <AppParamsDialog
+      packageName={paramsTarget.package}
+      appName={paramsTarget.name}
+      on:close={() => (paramsTarget = null)}
+    />
   {/if}
 </div>

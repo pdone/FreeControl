@@ -376,13 +376,140 @@ fn strip_device_power_flags(args: Vec<String>) -> Vec<String> {
         .collect()
 }
 
-/// 额外会话（同设备已有运行中会话、且允许并存）不下发设备电源开关；首条会话原样返回。
-fn strip_power_flags_for_extra_session(args: Vec<String>, extra_session: bool) -> Vec<String> {
+fn strip_flag(args: Vec<String>, name: &str) -> Vec<String> {
+    args.into_iter()
+        .filter(|arg| !(arg == name || arg.starts_with(&format!("{name}="))))
+        .collect()
+}
+
+/// 会话电源 / 唤醒开关的归属结果（用于日志）。
+struct SessionPowerPolicy {
+    args: Vec<String>,
+    stripped: bool,
+}
+
+/// 设备电源与唤醒开关的归属：首条会话保留自己的参数（打开走设备 / 全局，新窗口走应用 / 设备 / 全局），
+/// 额外会话剥离 `--turn-screen-off` / `--power-off-on-close` / `--stay-awake`，避免与首条会话争用。
+fn apply_session_power_policy(
+    mut args: Vec<String>,
+    extra_session: bool,
+) -> SessionPowerPolicy {
     if extra_session {
-        strip_device_power_flags(args)
-    } else {
-        args
+        let before = args.len();
+        args = strip_device_power_flags(args);
+        args = strip_flag(args, "--stay-awake");
+        return SessionPowerPolicy {
+            stripped: before != args.len(),
+            args,
+        };
     }
+    SessionPowerPolicy {
+        args,
+        stripped: false,
+    }
+}
+
+/// Android 14（SDK 34）起虚拟显示器支持 `OWN_FOCUS`：主屏睡眠后仍能接收输入。
+const ANDROID_14_SDK: u32 = 34;
+
+/// 是否需要为虚拟显示器会话唤醒手机屏。
+///
+/// Android 13 及以下没有 `VIRTUAL_DISPLAY_FLAG_OWN_FOCUS`：主屏睡眠后虚拟屏窗口拿不到
+/// 输入焦点，实测鼠标 / 触摸无法投递（键盘仍可用）。此时先唤醒手机屏，保证新窗口可操作；
+/// Android 14 及以上与手机屏本来就亮着时都不主动点亮。
+fn needs_wake_for_virtual_display(
+    virtual_display: bool,
+    sdk: Option<u32>,
+    awake: Option<bool>,
+) -> bool {
+    virtual_display
+        && sdk.map_or(true, |version| version < ANDROID_14_SDK)
+        && awake != Some(true)
+}
+
+/// 低版本 Android 的虚拟显示器会话：补 `--keep-active`，息屏时先唤醒手机屏，失败不阻断启动。
+///
+/// `--keep-active` 每 4 秒向系统上报一次用户活动（`PowerManager.userActivity`），
+/// 降低会话期间手机屏自动睡眠导致的输入失效。Android 13 及以下在主屏睡眠后无法向
+/// 虚拟显示器投递鼠标 / 触摸，故启动前先用 `KEYCODE_WAKEUP` 唤醒手机屏。
+fn prepare_virtual_display_input(
+    adb: &Path,
+    connection_id: &str,
+    args: &mut Vec<String>,
+    sdk: Option<u32>,
+) -> (bool, bool) {
+    if !sdk.map_or(true, |version| version < ANDROID_14_SDK) {
+        return (false, false);
+    }
+    let added_keep_active = add_keep_active(args);
+    let woke = if needs_wake_for_virtual_display(true, sdk, query_awake(adb, connection_id)) {
+        wake_screen(adb, connection_id)
+    } else {
+        false
+    };
+    (added_keep_active, woke)
+}
+
+/// 补 `--keep-active`；已经显式带上时不动（返回是否新增）。
+fn add_keep_active(args: &mut Vec<String>) -> bool {
+    if has_flag(args, "--keep-active") {
+        return false;
+    }
+    args.push("--keep-active".to_string());
+    true
+}
+
+/// 虚拟显示器会话把输入法固定在本窗口：scrcpy 默认把虚拟显示器的 IME 落在默认显示上，
+/// 多窗口时屏幕键盘会弹到另一个窗口或手机主屏（doc/scrcpy 的 virtual-display.md）。
+fn add_local_ime_policy(args: &mut Vec<String>) -> bool {
+    if has_flag(args, "--display-ime-policy") {
+        return false;
+    }
+    args.push("--display-ime-policy=local".to_string());
+    true
+}
+
+fn query_sdk(adb: &Path, connection_id: &str) -> Option<u32> {
+    query_shell(adb, connection_id, "getprop ro.build.version.sdk")
+        .and_then(|out| out.trim().parse::<u32>().ok())
+}
+
+fn query_awake(adb: &Path, connection_id: &str) -> Option<bool> {
+    query_shell(adb, connection_id, "dumpsys power | grep -m1 mWakefulness=")
+        .map(|out| out.contains("mWakefulness=Awake"))
+}
+
+/// `KEYCODE_WAKEUP`（224）：只唤醒屏幕，不切换电源状态。
+fn wake_screen(adb: &Path, connection_id: &str) -> bool {
+    device::run_captured(
+        adb,
+        &["-s", connection_id, "shell", "input", "keyevent", "224"],
+        device::PROBE_TIMEOUT,
+    )
+    .is_ok()
+}
+
+/// 在设备侧执行一条 shell 命令并取回输出；失败返回 `None`。
+fn query_shell(adb: &Path, connection_id: &str, command: &str) -> Option<String> {
+    device::run_captured(
+        adb,
+        &["-s", connection_id, "shell", command],
+        device::PROBE_TIMEOUT,
+    )
+    .ok()
+}
+
+/// 会话是否镜像独立虚拟显示器（`--new-display` / `--flex-display`）。
+///
+/// 两者都不镜像物理主屏：设备屏幕电源与本次会话无关，且部分机型在物理屏熄灭 / 锁屏后
+/// 会暂停虚拟显示器里的应用，输入随之失效（scrcpy issue #6643）。故这类会话不接管电源开关。
+fn mirrors_virtual_display(args: &[String]) -> bool {
+    args.iter().any(|arg| {
+        arg == "--new-display"
+            || arg.starts_with("--new-display=")
+            || arg == "--flex-display"
+            || arg.starts_with("--flex-display=")
+    })
 }
 
 /// 取长选项的整数值（`--name=800` / `--name 800`）；未出现或不可解析时为 `None`。
@@ -790,6 +917,7 @@ impl SessionRecord {
             pid: self.pid,
             started_at: self.started_at,
             command: self.command.clone(),
+            virtual_display: mirrors_virtual_display(&self.args),
             arranged: self.arranged,
             arrange_skip: self.arrange_skip,
             slot: self.slot,
@@ -815,6 +943,9 @@ pub struct SessionInfo {
     pub pid: u32,
     pub started_at: u64,
     pub command: String,
+    /// 是否镜像独立虚拟显示器（`--new-display` / `--flex-display`）。
+    /// 应用列表据此判断设备是否已有主屏会话，决定首条打开走主屏还是虚拟窗口。
+    pub virtual_display: bool,
     /// 是否参与自动窗口排列
     pub arranged: bool,
     /// 未参与自动排列的原因（参与时为 `None`；前端据此选提示文案，design D5）
@@ -1437,12 +1568,10 @@ pub(crate) fn start_session(
     if existing.is_some() && !allow_existing {
         return Err(UserError::new(codes::SESSION_ALREADY_RUNNING));
     }
-    // 设备屏幕电源只由该设备的第一条会话持有：额外窗口（已有运行中会话 + 允许并存）
-    // 若继承这两个开关，退出时会点亮主屏或关闭主屏，与主会话互相干扰（issue #155，design D1/D2）。
+    // 设备屏幕电源与唤醒只由该设备的第一条会话持有：额外窗口（已有运行中会话 + 允许并存）
+    // 若继承这些开关，退出时会点亮主屏或关闭主屏，与主会话互相干扰（issue #155，design D1/D2）。
     let extra_session = existing.is_some() && allow_existing;
-    let original_arg_count = args.len();
-    args = strip_power_flags_for_extra_session(args, extra_session);
-    let stripped_power_flags = args.len() != original_arg_count;
+    let virtual_display = mirrors_virtual_display(&args);
     // 状态判定以**后端**为准（tasks 9.2），不依赖前端的筛选。
     match device::status_of_device(&state, &device.id).as_deref() {
         // 缓存显示在线不等于 adb 里真的在：启动前复核一次（一次本地查询，不创建子进程）。
@@ -1484,6 +1613,25 @@ pub(crate) fn start_session(
         Some(_) => return Err(UserError::new(codes::SESSION_DEVICE_OFFLINE)),
         None => return Err(UserError::new(codes::SESSION_DEVICE_NOT_FOUND)),
     }
+
+    let adb_path = dir.join(assets::ADB_BIN);
+    let sdk = if virtual_display {
+        query_sdk(&adb_path, &connection_id)
+    } else {
+        None
+    };
+    // 首条会话保留自己的电源 / 唤醒参数；额外会话剥离，避免与首条会话争用（design D10）。
+    let policy = apply_session_power_policy(args, extra_session);
+    args = policy.args;
+    let stripped_power_flags = policy.stripped;
+    // Android 13 及以下的虚拟显示器在主屏睡眠后收不到输入：补 `--keep-active` 并在息屏时唤醒手机屏。
+    let (added_keep_active, woke_for_input) = if virtual_display {
+        prepare_virtual_display_input(&adb_path, &connection_id, &mut args, sdk)
+    } else {
+        (false, false)
+    };
+    // 虚拟显示器会话把屏幕键盘固定在本窗口，避免多窗口时弹到其它窗口。
+    let added_ime_local = virtual_display && add_local_ime_policy(&mut args);
 
     // 只有已经在摆窗口时才知道「真实窗口有多大」才有意义：第一个窗口落在
     // (margin, margin)，与尺寸无关，因此不必为它多跑一次 adb 查询。
@@ -1542,9 +1690,29 @@ pub(crate) fn start_session(
     // 指定的那两个 flag）都在命令里，故窗口位置不必另写一段 —— 命令本身就是可复现的全部现场。
     record.push_log(format!("[会话启动] pid={pid} 命令：{}", record.command));
     if stripped_power_flags {
-        // 额外窗口不再接管屏幕电源，日志里点名，便于对照主窗口的亮灭行为（design D4）。
+        if extra_session {
+            record.push_log(
+                "[会话启动] 额外窗口已去除设备电源开关与 --stay-awake（由首条会话持有）",
+            );
+        } else {
+            record.push_log(
+                "[会话启动] 虚拟显示器窗口已去除 --power-off-on-close（退出不接管熄屏）",
+            );
+        }
+    }
+    if woke_for_input {
         record.push_log(
-            "[会话启动] 额外窗口已去除设备电源开关（--turn-screen-off / --power-off-on-close）",
+            "[会话启动] Android 13 及以下在息屏时无法向虚拟显示器投递输入，已先唤醒手机屏",
+        );
+    }
+    if added_keep_active {
+        record.push_log(
+            "[会话启动] Android 13 及以下虚拟显示器会话已补 --keep-active：降低手机屏自动睡眠后鼠标 / 触摸失效的概率",
+        );
+    }
+    if added_ime_local {
+        record.push_log(
+            "[会话启动] 虚拟显示器会话已补 --display-ime-policy=local：屏幕键盘显示在输入所在窗口",
         );
     }
     if !plan.arranged {
@@ -2367,18 +2535,75 @@ mod tests {
     }
 
     #[test]
-    fn first_session_keeps_device_power_flags() {
+    fn session_power_policy_strips_only_extra_sessions() {
         let args = vec![
             "--turn-screen-off".to_string(),
             "--power-off-on-close".to_string(),
+            "--stay-awake".to_string(),
         ];
-        // 首条会话不剥离：设备屏幕电源仍由它持有。
+        // 首条会话保留自己的电源 / 唤醒参数。
+        let p = apply_session_power_policy(args.clone(), false);
+        assert_eq!(p.args, args);
+        assert!(!p.stripped);
+
+        // 额外会话：三个开关都剥离，由首条会话持有。
+        let p = apply_session_power_policy(args, true);
+        assert!(!has_flag(&p.args, "--turn-screen-off"));
+        assert!(!has_flag(&p.args, "--power-off-on-close"));
+        assert!(!has_flag(&p.args, "--stay-awake"));
+        assert!(p.stripped);
+    }
+
+    #[test]
+    fn virtual_display_flags_are_detected() {
+        assert!(mirrors_virtual_display(&["--new-display".to_string()]));
+        assert!(mirrors_virtual_display(&[
+            "--new-display=1280x960".to_string()
+        ]));
+        assert!(mirrors_virtual_display(&["--flex-display".to_string()]));
+        assert!(!mirrors_virtual_display(&["--display-id=2".to_string()]));
+        assert!(!mirrors_virtual_display(&[
+            "--video-source=display".to_string()
+        ]));
+    }
+
+    #[test]
+    fn wake_is_needed_only_for_old_android_virtual_display_when_asleep() {
+        // Android 13（SDK 33）及以下：息屏时需要唤醒，否则虚拟显示器收不到输入。
+        assert!(needs_wake_for_virtual_display(true, Some(33), Some(false)));
+        // SDK 查询失败按低版本处理，宁可唤醒以保证可操作。
+        assert!(needs_wake_for_virtual_display(true, None, Some(false)));
+        // Android 14+（OWN_FOCUS）无需点亮。
+        assert!(!needs_wake_for_virtual_display(true, Some(34), Some(false)));
+        // 已唤醒时不动屏幕。
+        assert!(!needs_wake_for_virtual_display(true, Some(33), Some(true)));
+        // 非虚拟显示器会话不参与。
+        assert!(!needs_wake_for_virtual_display(false, Some(33), Some(false)));
+    }
+
+    #[test]
+    fn keep_active_is_added_at_most_once() {
+        let mut args = vec!["--new-display".to_string()];
+        assert!(add_keep_active(&mut args));
+        assert_eq!(args, vec!["--new-display", "--keep-active"]);
+        assert!(!add_keep_active(&mut args));
+        assert_eq!(args.len(), 2);
+    }
+
+    #[test]
+    fn local_ime_policy_is_added_at_most_once() {
+        let mut args = vec!["--new-display".to_string()];
+        assert!(add_local_ime_policy(&mut args));
         assert_eq!(
-            strip_power_flags_for_extra_session(args.clone(), false),
-            args
+            args,
+            vec!["--new-display", "--display-ime-policy=local"]
         );
-        // 额外会话才剥离。
-        assert!(strip_power_flags_for_extra_session(args, true).is_empty());
+        assert!(!add_local_ime_policy(&mut args));
+        assert_eq!(args.len(), 2);
+        // 用户显式指定的 IME 策略不被覆盖。
+        let mut explicit = vec!["--display-ime-policy=hide".to_string()];
+        assert!(!add_local_ime_policy(&mut explicit));
+        assert_eq!(explicit, vec!["--display-ime-policy=hide"]);
     }
 
     #[test]

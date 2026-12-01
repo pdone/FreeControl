@@ -60,6 +60,7 @@ const sessionFor = (d: Device): SessionInfo => ({
   pid: 4242,
   startedAt: d.lastSessionStartedAt ?? 0,
   command: `scrcpy -s ${d.connectionId ?? ''}`,
+  virtualDisplay: false,
   arranged: true,
   arrangeSkip: null,
   slot: 0,
@@ -83,6 +84,7 @@ let config: AppConfig = {
   },
   defaults: BUILTIN_DEFAULTS,
   overrides: {},
+  appParams: {},
   migrations: {},
   channels: { proxies: [] },
   logging: { retention: '7d' },
@@ -98,7 +100,6 @@ let config: AppConfig = {
   update: { autoCheck: false, frequency: 'launch', lastCheckedAt: null },
   tray: { iconStyle: 'color', closeToTray: false },
   externalControl: { fuyuEnabled: false },
-  launcher: { virtualDisplayDefault: true },
 };
 
 let statusSequence = 1;
@@ -302,19 +303,33 @@ const invoke = async (cmd: string, args?: Record<string, unknown>): Promise<unkn
       const request = (args?.request ?? {}) as {
         deviceId: string;
         packageName: string;
-        mode: 'newWindow' | 'currentWindow';
+        mode?: 'main' | 'virtual';
+        args?: string[];
       };
       const d = config.devices.find((x) => x.id === request.deviceId)!;
-      const running = get(sessions).some(
-        (s) => s.deviceId === request.deviceId && s.running,
+      const requestArgs = request.args ?? [];
+      const argsVirtual = requestArgs.some(
+        (a) =>
+          a === '--new-display' ||
+          a.startsWith('--new-display=') ||
+          a === '--flex-display' ||
+          a.startsWith('--flex-display='),
       );
-      const starts = request.mode === 'newWindow' || !running;
+      const mode = request.mode ?? (argsVirtual ? 'virtual' : 'main');
+      const hasMain = get(sessions).some(
+        (s) => s.deviceId === request.deviceId && s.running && !s.virtualDisplay,
+      );
+      const starts = mode === 'virtual' || !hasMain;
       if (starts) {
         const next: SessionInfo = {
           ...sessionFor(d),
           id: `sess-${request.deviceId}-${Date.now()}`,
           pid: 4242 + get(sessions).length,
-          command: `scrcpy -s ${d.connectionId ?? ''} --start-app=${request.packageName}`,
+          command:
+            mode === 'virtual'
+              ? `scrcpy -s ${d.connectionId ?? ''} --new-display --start-app=${request.packageName}`
+              : `scrcpy -s ${d.connectionId ?? ''} --start-app=${request.packageName}`,
+          virtualDisplay: mode === 'virtual',
           running: true,
         };
         sessions.update((list) => [next, ...list]);
