@@ -19,113 +19,105 @@
   中文 | <a href="README.en.md">English</a> | <a href="https://fc.awaw.cc/">官网</a>
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/covers/dark/cover@2x.png" />
+    <img src="assets/covers/light/cover@2x.png" alt="FreeControl 封面：设备清单、多设备投屏、参数面板与运行环境" width="100%" />
+  </picture>
+</p>
+
 FreeControl 是 [scrcpy](https://github.com/Genymobile/scrcpy) 的图形外壳：设备清单、参数配置、多设备投屏与运行环境管理都收在一个桌面程序里，不必再敲命令行。
 
 ## 功能特性
 
-| 能力 | 说明 |
-|---|---|
-| **设备清单** | 一台设备一个别名，映射到 USB 序列号或 `IP:端口`，增删改与在线状态实时可见 |
-| **无线配对与发现** | 配对码配对一次即可，或一键列出局域网里已开无线调试的设备 |
-| **排序与显示** | 按在线状态、名称或最后连接时间排序，也可拖动调整；列表可切「详细」与「简洁」 |
-| **连接控制** | 单台或全部连接 / 断开，多台设备同时投屏，进程与输出由程序托管 |
-| **应用列表** | 读出设备上可启动的应用，搜索、固定、排序后打开到当前投屏或新窗口 |
-| **参数面板** | 六组常用选项做成控件，逐项对应 scrcpy 长选项名，每项可点「?」看详情 |
-| **设备参数** | 单台设备一套参数，优先于全局参数，可整体启用或停用 |
-| **命令预览** | 底部显示即将执行的完整命令，可一键复制 |
-| **运行环境** | scrcpy 与 adb 按需下载，多条通道按序回退并按官方校验值核对 |
-| **应用内更新** | 在「关于」里检查并下载新版本，核对后原地替换，也可设为启动时自动检查 |
-| **日志** | 会话输出逐条持久化，保留 7 天 / 30 天 / 永久 |
-| **外观** | 深浅色主题与主题色可切换（默认跟随系统），侧栏可收成图标栏 |
-| **界面缩放** | 100% / 115% / 130% / 150% 四档，文字、图标与间距一起变 |
-| **界面字体与代码字体** | 界面与代码区域分别选字体，缺字由系统默认栈补齐 |
-| **界面语言** | 简体中文与 English 二选一，也可跟随系统 |
-| **托盘（Windows）** | 关闭窗口时可收进托盘，投屏继续进行 |
-| **外部控制** | 开启本地服务后，已适配的外部应用可发现本机并读写设备连接状态 |
+- **设备与连接**
+  - **设备清单**：一台设备一个别名，映射到 USB 序列号或 `IP:端口`，增删改与在线状态实时可见
+  - **无线配对与发现**：配对码配对一次即可，或一键列出局域网里已开无线调试的设备
+  - **排序与显示**：按在线状态、名称或最后连接时间排序，也可拖动调整；列表可切「详细」与「简洁」
+  - **连接控制**：单台或全部连接 / 断开，多台设备同时投屏，进程与输出由程序托管
+- **投屏与参数**
+  - **应用列表**：读出设备上可启动的应用，搜索、固定、排序后打开到当前投屏或新窗口
+  - **参数面板**：六组常用选项做成控件，逐项对应 scrcpy 长选项名，每项可点「?」看详情
+  - **设备参数**：单台设备一套参数，优先于全局参数，可整体启用或停用
+  - **命令预览**：底部显示即将执行的完整命令，可一键复制
+- **运行环境与维护**
+  - **运行环境**：scrcpy 与 adb 按需下载，多条通道按序回退并按官方校验值核对
+  - **应用内更新**：在「关于」里检查并下载新版本，核对后原地替换，也可设为启动时自动检查
+  - **日志**：会话输出逐条持久化，保留 7 天 / 30 天 / 永久
+- **外观与语言**
+  - **外观**：深浅色主题与主题色可切换（默认跟随系统），侧栏可收成图标栏
+  - **界面缩放**：100% / 115% / 130% / 150% 四档，文字、图标与间距一起变
+  - **界面字体与代码字体**：界面与代码区域分别选字体，缺字由系统默认栈补齐
+  - **界面语言**：简体中文与 English 二选一，也可跟随系统
+- **系统集成**
+  - **托盘（Windows）**：关闭窗口时可收进托盘，投屏继续进行
+  - **外部控制**：开启本地服务后，已适配的外部应用可发现本机并读写设备连接状态
 
 ## 界面
 
 <table>
   <tr>
-    <td width="50%" valign="top">
-      <b>设备</b> —— 设备清单、连接控制与排序<br />
-      <img src="assets/screenshots/dark/devices.png" alt="设备页：设备清单与连接控制" />
+    <td width="50%" align="center">
+      <img src="assets/screenshots/dark/devices.png" alt="设备页：设备清单与连接控制" /><br />
+      设备 —— 设备清单、连接控制与排序
     </td>
-    <td width="50%" valign="top">
-      <b>应用列表</b> —— 搜索设备上的应用，打开到当前或新窗口<br />
-      <img src="assets/screenshots/dark/apps.png" alt="应用列表弹窗：搜索并打开设备上的应用" />
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <b>参数</b> —— 常用选项做成控件<br />
-      <img src="assets/screenshots/dark/video.png" alt="视频参数页" />
-    </td>
-    <td width="50%" valign="top">
-      <b>更多</b> —— 启动应用、网络与自定义参数<br />
-      <img src="assets/screenshots/dark/advanced.png" alt="更多页：启动应用、网络与自定义参数" />
+    <td width="50%" align="center">
+      <img src="assets/screenshots/dark/apps.png" alt="应用列表弹窗：搜索并打开设备上的应用" /><br />
+      应用列表 —— 搜索设备上的应用，打开到当前或新窗口
     </td>
   </tr>
   <tr>
-    <td width="50%" valign="top">
-      <b>运行环境</b> —— 获取 scrcpy 与 adb 的入口<br />
-      <img src="assets/screenshots/dark/environment.png" alt="运行环境页" />
+    <td width="50%" align="center">
+      <img src="assets/screenshots/dark/video.png" alt="视频参数页" /><br />
+      参数 —— 常用选项做成控件
     </td>
-    <td width="50%" valign="top">
-      <b>设置</b> —— 外观、字体、语言、外部控制、更新、托盘与日志<br />
-      <img src="assets/screenshots/dark/settings.png" alt="设置页：外观、字体、界面语言、外部控制、自动更新、托盘与日志设置" />
+    <td width="50%" align="center">
+      <img src="assets/screenshots/dark/advanced.png" alt="更多页：启动应用、网络与自定义参数" /><br />
+      更多 —— 启动应用、网络与自定义参数
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/dark/environment.png" alt="运行环境页" /><br />
+      运行环境 —— 获取 scrcpy 与 adb 的入口
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/dark/settings.png" alt="设置页：外观、字体、界面语言、外部控制、自动更新、托盘与日志设置" /><br />
+      设置 —— 外观、字体、语言、外部控制、更新、托盘与日志
     </td>
   </tr>
 </table>
 
 ## 快速开始
 
-### 系统要求
-
-| 平台 | 产物 | 说明 |
-|---|---|---|
-| Windows 10 / 11 | `_windows_x64.exe`、`_windows_arm64.exe` | 免安装单文件，依赖系统自带的 WebView2 |
-| Linux | AppImage、deb | 从发行页下载，也可按下文自行构建 |
-| macOS 11 及以上 | `_macos_arm64.dmg`（Apple 芯片）、`_macos_x64.dmg`（Intel） | 打开后把应用拖进「应用程序」 |
-
-另需一台已开启 USB 调试的 Android 设备。Windows 10 / 11 一般已预装 WebView2，缺失时用微软的 Evergreen 引导程序安装；macOS 上的界面走系统 WebKit，Safari 需为 16.2 或更新。
-
 ### 下载与运行
 
 从 [Releases](https://github.com/pdone/FreeControl/releases/latest) 取最新版本：
 
-- **Windows** —— 按系统架构选文件名以 `_windows_x64.exe` 或 `_windows_arm64.exe` 结尾的那份，放到任意可写目录双击即用 —— 无需安装，也不产出安装器。
+- **Windows 10 / 11** —— 取 `_windows_x64.exe` 或 `_windows_arm64.exe`，放到任意可写目录双击即用；免安装、也不产出安装器，依赖系统自带的 WebView2（缺失时用微软的 Evergreen 引导程序安装）。
 - **Linux** —— AppImage 直接运行；deb 交给系统的包管理器安装。
-- **macOS** —— 打开 dmg，把应用拖进「应用程序」。
+- **macOS 11 及以上** —— 按芯片取 `_macos_arm64.dmg`（Apple 芯片）或 `_macos_x64.dmg`（Intel），打开后拖进「应用程序」；界面由系统 WebKit 渲染（Safari 16.2 及以上）。
 
-同一用户账户下只允许运行一个实例：应用已在运行时再次双击，只会把已有窗口带回前台。免安装副本与更新后按发行名改名的新版共用同一实例身份；需要同时对比两个版本时，请换一个用户账户或另一台机器。
+另需一台已开启 USB 调试的 Android 设备。
 
 macOS 产物未经公证，首次打开会被系统拦下，二选一放行：到「系统设置 → 隐私与安全性」点「仍要打开」，或执行 `xattr -dr com.apple.quarantine /Applications/FreeControl.app`。
 
 ### 首次使用
 
 1. **备好运行环境** —— 首次启动后到「运行环境」页获取 scrcpy 与 adb。
-2. **添加设备** —— 在「设备」页新增一台：USB 连接填 `adb devices` 列出的序列号；无线连接可选「手动 (IP:Port)」直接填地址，或选「局域网扫描」/「配对码」发现并配对设备。添加时可给设备或每条扫描结果设置可选别名。
-3. **连接投屏** —— 在设备卡上点「连接」，多台设备可同时连接；底部命令预览会显示实际下发的完整命令。
-4. **按需调整** —— 在参数页改全局参数，或为某台设备单独设置设备参数（优先于全局参数）；设备卡上的「应用列表」可直接打开手机里的应用，也能新窗口再开一路投屏。
+2. **添加设备** —— 在「设备」页新增：USB 连接填 `adb devices` 列出的序列号；无线连接可直接填 `IP:端口`，或用「局域网扫描」「配对码」发现并配对，设备和扫描结果都可设别名。
+3. **连接投屏** —— 在设备卡上点「连接」，可多台同时连接；底部命令预览显示实际下发的完整命令。
+4. **按需调整** —— 参数页改全局参数，或为单台设备设设备参数（优先于全局）；设备卡的「应用列表」可直接打开应用，也能新窗口再开一路投屏。
 
 ### 从源码构建
 
-另需 Node.js 24 与 npm · Rust 稳定工具链 · Windows 的 MSVC 构建工具 / Linux 的 webkit2gtk 等系统库 / macOS 的 Xcode 命令行工具（清单见 `.github/workflows/ci.yml`）。
+另需 Node.js 24 与 npm、Rust 稳定工具链，以及平台的构建依赖：Windows 的 MSVC 构建工具、Linux 的 webkit2gtk 等系统库、macOS 的 Xcode 命令行工具（完整清单见 `.github/workflows/ci.yml`）。在仓库根执行 `npm install` 后，按平台出包：
 
-```sh
-npm install
-```
+- **Windows** —— `npm run app:build`，产物为 `src-tauri/target/release/FreeControl.exe`。
+- **Linux** —— `npm run tauri build -- --bundles appimage,deb`，产物在 `src-tauri/target/release/bundle/`。
+- **macOS** —— `npm run tauri build -- --bundles dmg`，产物在 `src-tauri/target/release/bundle/dmg/`。
 
-| 平台 | 命令 | 产物 |
-|---|---|---|
-| Windows（免安装单文件） | `npm run app:build` | `src-tauri/target/release/FreeControl.exe` |
-| Linux（AppImage 与 deb） | `npm run tauri build -- --bundles appimage,deb` | `src-tauri/target/release/bundle/` |
-| macOS（dmg） | `npm run tauri build -- --bundles dmg` | `src-tauri/target/release/bundle/dmg/` |
-
-本仓库的 macOS 产物为 ad-hoc 签名、未经公证，首次打开需按上文放行。
-
-本地开发用 `npm run app:dev`，一条命令起完整应用，前端开发服务器由构建配置自动拉起（界面跑在 `http://localhost:1420`）。常用命令都登记在 `.vscode/tasks.json` 的编辑器任务里，从任务列表按名字直接跑即可。开发版与正式版使用同一实例身份：运行前请先退出正在运行的正式版，否则开发进程会直接退出。
+macOS 产物为 ad-hoc 签名、未经公证，首次打开需按上文放行。本地开发用 `npm run app:dev` 起完整应用（界面在 `http://localhost:1420`），常用命令也登记为 `.vscode/tasks.json` 的编辑器任务；开发版与正式版共用实例身份，运行前先退出正式版。
 
 ## 项目结构
 
@@ -245,6 +237,13 @@ FreeControl/
 <summary><b>关闭窗口后程序还在运行吗</b></summary>
 
 默认不会：关闭主窗口就退出，正在进行的投屏也随之结束。到「设置」→「托盘」把「关闭窗口时」改为「收进托盘」后，关闭窗口只会把程序留在通知区，投屏继续；要彻底退出，右键托盘图标选「退出」。托盘与这项设置只在 Windows 上出现。
+
+</details>
+
+<details>
+<summary><b>能同时运行两个版本吗</b></summary>
+
+同一用户账户下只允许运行一个实例：应用已在运行时再次双击，只会把已有窗口带回前台。免安装副本与更新后按发行名改名的新版共用同一实例身份；需要同时对比两个版本时，请换一个用户账户或另一台机器。
 
 </details>
 

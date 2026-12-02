@@ -19,113 +19,105 @@
   <a href="README.md">中文</a> | English | <a href="https://fc.awaw.cc/">Website</a>
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/covers/dark/en/cover@2x.png" />
+    <img src="assets/covers/light/en/cover@2x.png" alt="FreeControl cover: device list, multi-device mirroring, parameter panels and runtime" width="100%" />
+  </picture>
+</p>
+
 FreeControl is a graphical shell around [scrcpy](https://github.com/Genymobile/scrcpy): the device list, parameter configuration, multi-device mirroring and runtime management all live in one desktop app, so you no longer type commands by hand.
 
 ## Features
 
-| Capability | What it does |
-|---|---|
-| **Device list** | One alias per device, mapped to a USB serial or `IP:port`, with add, rename and remove plus live online status |
-| **Wireless pairing and discovery** | Pair once with the on-device code, or list the devices on your network with wireless debugging on in one click |
-| **Sorting and display** | Sort by online status, name or last connection, or drag to reorder; switch the list between detailed and compact |
-| **Connection control** | Connect or disconnect one device or all of them; several devices mirror at once, with processes and output managed by the app |
-| **App list** | Read the launchable apps on the device, search, pin and sort them, then open one on the current mirror or in a new window |
-| **Parameter panels** | The common options of six groups as controls, each mapped to its scrcpy long option name, with a "?" detail on every field |
-| **Device parameters** | A device's own parameter set, taking priority over global parameters, switched on or off as a whole |
-| **Command preview** | The exact command about to run, shown at the bottom and copyable |
-| **Runtime** | scrcpy and adb fetched on demand, channels tried in order and downloads verified against the official checksums |
-| **In-app updates** | Check for and download a new version from "About", verify it and replace in place, with an optional startup check |
-| **Logs** | Per-session output persisted, kept for 7 days / 30 days / forever |
-| **Appearance** | Light/dark themes and accent color, following the system by default, with a sidebar that collapses to an icon rail |
-| **Interface scale** | Four steps (100% / 115% / 130% / 150%) that grow text, icons and spacing together |
-| **Interface and code fonts** | Choose separate fonts for the interface and code areas, with missing glyphs falling back to the system stack |
-| **Interface language** | Chinese or English, or follow the system |
-| **Tray (Windows)** | Keep the app in the notification area when the window closes so mirroring continues |
-| **External control** | Once the local service is on, adapted external apps can discover the app and read or change device connections |
+- **Devices & connections**
+  - **Device list**: one alias per device, mapped to a USB serial or `IP:port`, with add, rename and remove plus live online status
+  - **Wireless pairing and discovery**: pair once with the on-device code, or list the devices on your network with wireless debugging on in one click
+  - **Sorting and display**: sort by online status, name or last connection, or drag to reorder; switch the list between detailed and compact
+  - **Connection control**: connect or disconnect one device or all of them; several devices mirror at once, with processes and output managed by the app
+- **Mirroring & parameters**
+  - **App list**: read the launchable apps on the device, search, pin and sort them, then open one on the current mirror or in a new window
+  - **Parameter panels**: the common options of six groups as controls, each mapped to its scrcpy long option name, with a "?" detail on every field
+  - **Device parameters**: a device's own parameter set, taking priority over global parameters, switched on or off as a whole
+  - **Command preview**: the exact command about to run, shown at the bottom and copyable
+- **Runtime & maintenance**
+  - **Runtime**: scrcpy and adb fetched on demand, channels tried in order and downloads verified against the official checksums
+  - **In-app updates**: check for and download a new version from "About", verify it and replace in place, with an optional startup check
+  - **Logs**: per-session output persisted, kept for 7 days / 30 days / forever
+- **Appearance & language**
+  - **Appearance**: light/dark themes and accent color, following the system by default, with a sidebar that collapses to an icon rail
+  - **Interface scale**: four steps (100% / 115% / 130% / 150%) that grow text, icons and spacing together
+  - **Interface and code fonts**: choose separate fonts for the interface and code areas, with missing glyphs falling back to the system stack
+  - **Interface language**: Chinese or English, or follow the system
+- **System integration**
+  - **Tray (Windows)**: keep the app in the notification area when the window closes so mirroring continues
+  - **External control**: once the local service is on, adapted external apps can discover the app and read or change device connections
 
 ## Interface
 
 <table>
   <tr>
-    <td width="50%" valign="top">
-      <b>Devices</b> — device list, connection control and sorting<br />
-      <img src="assets/screenshots/dark/en/devices.png" alt="Devices page: device list and connection controls" />
+    <td width="50%" align="center">
+      <img src="assets/screenshots/dark/en/devices.png" alt="Devices page: device list and connection controls" /><br />
+      Devices — device list, connection control and sorting
     </td>
-    <td width="50%" valign="top">
-      <b>App list</b> — search the apps on a device and open one on the current mirror or in a new window<br />
-      <img src="assets/screenshots/dark/en/apps.png" alt="App list dialog: search and open an app on the device" />
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <b>Parameters</b> — the common options as controls<br />
-      <img src="assets/screenshots/dark/en/video.png" alt="Video parameter page" />
-    </td>
-    <td width="50%" valign="top">
-      <b>More</b> — launch app, network and custom arguments<br />
-      <img src="assets/screenshots/dark/en/advanced.png" alt="More page: launch app, network and custom arguments" />
+    <td width="50%" align="center">
+      <img src="assets/screenshots/dark/en/apps.png" alt="App list dialog: search and open an app on the device" /><br />
+      App list — search the apps on a device and open one on the current mirror or in a new window
     </td>
   </tr>
   <tr>
-    <td width="50%" valign="top">
-      <b>Runtime</b> — where scrcpy and adb are fetched<br />
-      <img src="assets/screenshots/dark/en/environment.png" alt="Runtime page" />
+    <td width="50%" align="center">
+      <img src="assets/screenshots/dark/en/video.png" alt="Video parameter page" /><br />
+      Parameters — the common options as controls
     </td>
-    <td width="50%" valign="top">
-      <b>Settings</b> — appearance, fonts, language, external control, updates, tray and logs<br />
-      <img src="assets/screenshots/dark/en/settings.png" alt="Settings page: appearance, fonts, interface language, external control, updates, tray and log settings" />
+    <td width="50%" align="center">
+      <img src="assets/screenshots/dark/en/advanced.png" alt="More page: launch app, network and custom arguments" /><br />
+      More — launch app, network and custom arguments
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/dark/en/environment.png" alt="Runtime page" /><br />
+      Runtime — where scrcpy and adb are fetched
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/dark/en/settings.png" alt="Settings page: appearance, fonts, interface language, external control, updates, tray and log settings" /><br />
+      Settings — appearance, fonts, language, external control, updates, tray and logs
     </td>
   </tr>
 </table>
 
 ## Quick Start
 
-### Requirements
-
-| Platform | Artifact | Notes |
-|---|---|---|
-| Windows 10 / 11 | `_windows_x64.exe`, `_windows_arm64.exe` | A single portable file; relies on the WebView2 runtime that ships with the system |
-| Linux | AppImage, deb | Download from Releases, or build it as described below |
-| macOS 11 and later | `_macos_arm64.dmg` (Apple silicon), `_macos_x64.dmg` (Intel) | Open it and drag the app into Applications |
-
-You also need an Android device with USB debugging enabled. Windows 10 / 11 usually ships WebView2 already; install it with Microsoft's Evergreen bootstrapper if missing. On macOS the interface runs on the system WebKit, so Safari must be 16.2 or newer.
-
 ### Download and run
 
 Get the latest version from [Releases](https://github.com/pdone/FreeControl/releases/latest):
 
-- **Windows** — pick the file whose name ends with `_windows_x64.exe` or `_windows_arm64.exe` for your architecture and put it in any writable directory, then double-click it. There is no installer and none is produced.
+- **Windows 10 / 11** — grab `_windows_x64.exe` or `_windows_arm64.exe`, put it in any writable directory and double-click it; no installer is produced, and the app relies on the WebView2 runtime (install it with Microsoft's Evergreen bootstrapper if missing).
 - **Linux** — run the AppImage directly; hand the deb to your system package manager.
-- **macOS** — open the dmg and drag the app into Applications.
+- **macOS 11 and later** — pick `_macos_arm64.dmg` for Apple silicon or `_macos_x64.dmg` for Intel, open it and drag the app into Applications; the interface runs on the system WebKit (Safari 16.2 or newer).
 
-Only one instance runs per user account: launching the app again while it is already running just brings the existing window back to the front. Portable copies and the renamed build from an update share the same instance; to compare two versions side by side, use another user account or another machine.
+You also need an Android device with USB debugging enabled.
 
 The macOS artifacts are not notarized, so Gatekeeper blocks the first launch. Clear it either way: open System Settings → Privacy & Security and click Open Anyway, or run `xattr -dr com.apple.quarantine /Applications/FreeControl.app`.
 
 ### First run
 
 1. **Get the runtime** — on first launch, go to the "Runtime" page and fetch scrcpy and adb.
-2. **Add a device** — on the "Devices" page, add one: for USB, enter the serial listed by `adb devices`; for wireless, choose "Manual (IP:Port)" to enter the address, or use "Network scan" / "Pairing code" to discover and pair a device. You can set an optional alias for the device or for each scan result.
+2. **Add a device** — on the "Devices" page, add one: for USB, enter the serial listed by `adb devices`; for wireless, enter `IP:port` directly, or use "Network scan" / "Pairing code" to discover and pair a device. Devices and scan results can carry an alias.
 3. **Connect and mirror** — click "Connect" on the device card. Several devices can be connected at once; the command preview at the bottom shows the exact command being run.
-4. **Adjust as needed** — change the global parameters on the parameter pages, or set device parameters for a single device (they take priority over global parameters). The "App list" button on a device card opens an app from the phone, and can start another mirror window for it.
+4. **Adjust as needed** — change the global parameters on the parameter pages, or set device parameters for a single device (they take priority over global parameters). The "App list" button on a device card opens an app, and can start another mirror window for it.
 
 ### Build from source
 
-You additionally need Node.js 24 and npm · a stable Rust toolchain · the MSVC build tools on Windows, system libraries such as webkit2gtk on Linux, or the Xcode command-line tools on macOS (see `.github/workflows/ci.yml` for the list).
+You additionally need Node.js 24 and npm, a stable Rust toolchain, and the platform build dependencies: the MSVC build tools on Windows, system libraries such as webkit2gtk on Linux, or the Xcode command-line tools on macOS (see `.github/workflows/ci.yml` for the list). Run `npm install` at the repo root, then build for your platform:
 
-```sh
-npm install
-```
+- **Windows** — `npm run app:build`, artifact at `src-tauri/target/release/FreeControl.exe`.
+- **Linux** — `npm run tauri build -- --bundles appimage,deb`, artifacts under `src-tauri/target/release/bundle/`.
+- **macOS** — `npm run tauri build -- --bundles dmg`, artifact under `src-tauri/target/release/bundle/dmg/`.
 
-| Platform | Command | Artifact |
-|---|---|---|
-| Windows (single portable executable) | `npm run app:build` | `src-tauri/target/release/FreeControl.exe` |
-| Linux (AppImage and deb) | `npm run tauri build -- --bundles appimage,deb` | `src-tauri/target/release/bundle/` |
-| macOS (dmg) | `npm run tauri build -- --bundles dmg` | `src-tauri/target/release/bundle/dmg/` |
-
-The macOS artifacts are ad-hoc signed and not notarized, so the first launch needs the clearance described above.
-
-For local development, `npm run app:dev` starts the whole app in one command, with the frontend dev server brought up by the build config (the UI runs at `http://localhost:1420`). The common commands are registered as editor tasks in `.vscode/tasks.json`, so you can also just pick them by name from the task list. The dev build shares the instance identity with the released app: quit the running app before `npm run app:dev`, otherwise the dev process exits immediately.
+The macOS artifacts are ad-hoc signed and not notarized, so the first launch needs the clearance described above. For local development, `npm run app:dev` starts the whole app (the UI runs at `http://localhost:1420`) and the common commands are also registered as editor tasks in `.vscode/tasks.json`; the dev build shares the instance identity with the released app, so quit the running app first.
 
 ## Project Structure
 
@@ -245,6 +237,13 @@ That is intentional: quitting does not stop the adb server, so wireless connecti
 <summary><b>Does the app keep running after I close the window</b></summary>
 
 By default, no: closing the main window quits the app and ends running mirroring sessions. In Settings → Tray, set When closing to Minimize to tray and closing the window only hides the app in the notification area while mirroring continues. To quit for good, right-click the tray icon and choose Quit. The tray and this setting appear on Windows only.
+
+</details>
+
+<details>
+<summary><b>Can I run two versions at the same time</b></summary>
+
+Only one instance runs per user account: launching the app again while it is already running just brings the existing window back to the front. Portable copies and the renamed build from an update share the same instance; to compare two versions side by side, use another user account or another machine.
 
 </details>
 
