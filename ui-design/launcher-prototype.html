@@ -668,6 +668,10 @@
   .dev-issue svg { width: 13px; height: 13px; flex: none; stroke: currentColor; }
   .dev-issue.icon-only { gap: 0; }
   .dev-issue:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+  /* 「连接失败」是可点击入口：按钮化后清掉原生外观，只保留既有视觉与指针反馈。 */
+  button.dev-issue { border: 0; background: none; padding: 0; font: inherit; }
+  .dev-issue.clickable { cursor: pointer; }
+  .dev-issue.clickable:hover { color: var(--accent-hover); }
   /* 排序方式选择器（与产品侧 DeviceSortSelect 同形）：固定宽度，窄窗口随工具栏折行。 */
   .dev-sort { position: relative; flex: none; width: 156px; }
   .dev-sort .sel-trigger { display: inline-flex; align-items: center; height: var(--dev-toolbar-control-h); padding: 0 26px 0 10px; font-size: 12px; }
@@ -1073,6 +1077,12 @@
   /* 底部悬浮提示：绝对定位叠在列表之上，不参与布局、不改变列表高度，也不拦截点击。 */
   .al-toast-host { position: absolute; left: 20px; right: 20px; bottom: 16px; display: flex; justify-content: center; pointer-events: none; z-index: 1; }
   .al-toast-host[hidden] { display: none; }
+  /* 应用参数弹窗（config ㊶）：第三级弹窗，叠在应用列表弹窗之上。
+     绝对定位于应用列表遮罩内，取高于帮助面板 45 / 入口 46 的层叠值；
+     外壳、三区结构与控件全部复用设备参数弹窗的既有类与取值。 */
+  .overlay.ap-overlay { position: absolute; inset: 0; padding: 24px; box-sizing: border-box; z-index: 60; }
+  .modal.ap-modal { width: min(680px, 100%); }
+  .ap-foot { justify-content: flex-end; gap: 12px; }
   .al-toast { position: relative; max-width: 100%; padding: 8px 12px; border: 1px solid var(--accent-line); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); color: var(--accent-text); font-size: 12.5px; line-height: 1.4; box-shadow: 0 8px 20px rgba(0, 0, 0, .28); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: auto; }
   .al-toast.warning { border-color: var(--border); background: var(--panel-2); color: var(--text-dim); }
   .al-toast.error { border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: color-mix(in srgb, var(--danger) 12%, var(--panel)); color: var(--danger); white-space: normal; word-break: break-word; text-align: center; }
@@ -1257,6 +1267,20 @@
             </span></span>
               <input type="number" min="0" max="9999" value="0" data-g="source" data-k="displayId" data-t="number" />
               <div class="hint">0 / 留空 = 主屏；虚拟显示器与摄像头源下不生效</div></div>
+            <div class="field hidden" id="displayImeField"><span class="flabel">输入法显示策略<span class="fhelp">
+              <button class="fhelp-btn" type="button" aria-label="输入法显示策略的说明"><i data-lucide="circle-help"></i></button>
+              <span class="fhelp-panel"><span class="fhelp-title">输入法显示策略</span><span class="fhelp-p">local 让输入法显示在发起输入的窗口内；fallback 显示在默认显示器；hide 隐藏输入法。</span><span class="fhelp-p">应用打开默认使用 local；显式设置后不再自动补 local。</span></span>
+            </span></span>
+              <div class="sel" data-g="source" data-k="displayImePolicy" data-t="select" data-v="">
+                <button class="sel-trigger" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="输入法显示策略"><span class="sel-text">默认（local）</span><i data-lucide="chevron-down"></i></button>
+                <div class="sel-list hidden" role="listbox" aria-label="输入法显示策略">
+                  <button class="sel-opt" type="button" role="option" data-v="">默认（local）</button>
+                  <button class="sel-opt" type="button" role="option" data-v="local">local</button>
+                  <button class="sel-opt" type="button" role="option" data-v="fallback">fallback</button>
+                  <button class="sel-opt" type="button" role="option" data-v="hide">hide</button>
+                </div>
+              </div>
+              <div class="hint">仅虚拟显示器 / Flex / 指定显示生效</div></div>
           </div>
           <div class="card" id="newDispCard">
             <h3>虚拟显示器</h3>
@@ -2075,7 +2099,7 @@
                 <span class="status-text" id="logDirStatus"></span>
               </div></div>
           </div>
-          <div class="ov-empty col2">会话输出仅在产品侧提供，本原型不演示。</div>
+          <div class="ov-empty col2" id="sessionOutputPlaceholder">会话输出仅在产品侧提供，本原型不演示。</div>
         </div>
       </section>
 
@@ -2319,6 +2343,26 @@
       </div>
       <div class="al-toast-host" id="alToastHost" hidden><div class="al-toast" id="alToast"></div></div>
       <div class="al-list" id="alList"></div>
+    </div>
+  </div>
+
+  <!-- 应用参数弹窗（config ㊶）：第三级弹窗，绝对定位于本遮罩内、叠在应用列表之上。
+       外壳与字段控件复用设备参数弹窗的 .dp-* 类；内容由脚本按应用渲染。 -->
+  <div class="overlay dev-params-overlay ap-overlay" id="appParamsModal">
+    <div class="modal dev-params-modal ap-modal" role="dialog" aria-modal="true" aria-labelledby="apTitle">
+      <header class="dp-head" data-tauri-drag-region="deep">
+        <span class="dp-title"><i data-lucide="sliders-horizontal"></i><span class="dp-title-text" id="apTitle"></span><span class="fhelp"><button class="fhelp-btn" type="button" aria-label="应用参数的说明"><i data-lucide="circle-help"></i></button><span class="fhelp-panel"><span class="fhelp-title">应用参数</span><span class="fhelp-p">优先级：应用参数 > 设备参数 > 全局参数；仅用于「新窗口打开」，留空沿用，按包名保存。</span></span></span></span>
+        <span class="dp-actions">
+          <label class="switch dp-switch" data-tip="启用 / 停用应用参数（停用后该应用改用设备 / 全局参数，已填写的应用参数仍保留）"><input type="checkbox" id="apSwitch" /><span class="slider"></span></label>
+          <span class="tip-host" id="apExpandTip" data-tip="扩大"><button class="dp-icon-btn" id="apExpand" type="button" aria-label="扩大"><i data-lucide="maximize-2"></i></button></span>
+          <button class="dp-icon-btn" id="apClose" type="button" aria-label="关闭"><i data-lucide="x"></i></button>
+        </span>
+      </header>
+      <div class="dp-note" id="apNote" hidden>应用参数已停用 · 取值已保留</div>
+      <div class="dp-body" id="apBody"><div class="dp-grid" id="apGrid"></div></div>
+      <footer class="dp-foot ap-foot">
+        <button class="btn ghost sm" id="apReset" type="button" data-tip="清空该应用的全部参数，回落到设备参数与全局参数"><i data-lucide="rotate-ccw"></i>恢复默认</button>
+      </footer>
     </div>
   </div>
 </div>
@@ -3032,6 +3076,29 @@
   "设置该设备的启动参数": "Set this device's launch parameters",
   "删除": "Delete",
   "应用列表": "APP List",
+  "为该应用单独设置启动参数": "Set launch parameters for this app",
+  "已启用应用参数": "App parameters on",
+  "「{0}」的应用参数": "App parameters for \"{0}\"",
+  "应用参数": "App parameters",
+  "优先级：应用参数 > 设备参数 > 全局参数；仅用于「新窗口打开」，留空沿用，按包名保存。": "Priority: app > device > global. Used only by \"Open in new window\"; blank fields fall back; saved per package.",
+  "启用 / 停用应用参数（停用后该应用改用设备 / 全局参数，已填写的应用参数仍保留）": "Enable or disable app parameters (when off, device/global parameters apply; filled app values are kept)",
+  "应用参数已停用 · 取值已保留": "App parameters off · values kept",
+  "应用参数的说明": "About app parameters",
+  "清空该应用的全部参数，回落到设备参数与全局参数": "Clear all parameters for this app and fall back to device and global parameters",
+  "视频与编码": "Video & encoding",
+  "输入法显示策略": "Display IME policy",
+  "仅虚拟显示器 / Flex / 指定显示生效": "Only applies to virtual display / Flex / specified display",
+  "local 让输入法显示在发起输入的窗口内；fallback 显示在默认显示器；hide 隐藏输入法。": "local shows the IME in the window that started input; fallback shows it on the default display; hide hides the IME.",
+  "应用打开默认使用 local；显式设置后不再自动补 local。": "Opening an app defaults to local; once set explicitly, local is no longer added automatically.",
+  "默认（local）": "Default (local)",
+  "留空沿用设备 / 全局参数；都未设置时由 scrcpy 决定：非 Flex 用主屏尺寸与密度，Flex 用 1280x960/160": "Blank falls back to device/global parameters; when neither is set, scrcpy decides: main-screen size and density for non-Flex, 1280x960/160 for Flex",
+  "留空沿用设备 / 全局参数；都未设置时按主屏密度缩放到新分辨率（Flex 用 160）": "Blank falls back to device/global parameters; when neither is set, main-screen density is scaled to the new resolution (160 for Flex)",
+  "输入法显示策略的说明": "About display IME policy",
+  "--max-fps的说明": "About --max-fps",
+  "--video-bit-rate的说明": "About --video-bit-rate",
+  "--video-codec的说明": "About --video-codec",
+  "--new-display的说明": "About --new-display",
+  "--no-vd-destroy-content的说明": "About --no-vd-destroy-content",
   "查看并打开该设备上的应用": "Browse and open apps on this device",
   "设备离线：adb 中未检测到该设备，无法读取应用列表": "The device is offline: adb does not see it, so its apps cannot be listed",
   "刷新列表": "Refresh list",
@@ -3374,7 +3441,7 @@
     video:    { videoCodec:'', videoEncoder:'', hwdec:'', bitrate:0, maxSize:0, maxFps:0, crop:'', angle:'0', renderFit:'letterbox', videoBuffer:0 },
     // 显示源组不预设（同产品侧）：尺寸 / 密度 / 摄像头朝向·尺寸·帧率出厂都为空串。
     // 注意 `--new-display` 取空时**仍会下发该 flag、只是不带取值**，其余四个取空则不产生 flag（见 buildArgs）。
-    source:   { videoSource:'display', displayMode:'main', displayId:0, newDisplayRes:'', newDisplayDpi:'', noVdDestroy:true, cameraFacing:'', cameraSize:'', cameraFps:'', cameraZoom:1, cameraTorch:false },
+    source:   { videoSource:'display', displayMode:'main', displayId:0, displayImePolicy:'', newDisplayRes:'', newDisplayDpi:'', noVdDestroy:true, cameraFacing:'', cameraSize:'', cameraFps:'', cameraZoom:1, cameraTorch:false },
     audio:    { audioOff:true, audioSource:'output', audioCodec:'opus', audioEncoder:'', audioDup:false, audioBitrate:0, audioBuffer:50, audioOutBuffer:10 },
     control:  { noControl:false, keyboard:'sdk', noKeyRepeat:false, mouse:'sdk', gamepad:'disabled', shortMod:[], showTouches:false, turnScreenOff:false, screenOffTimeout:0, stayAwake:false, keepActive:false, powerOffOnClose:false, clipboardOff:false },
     record:   { recordOn:false, recordPath:'D:/Recordings/session.mp4', recordFormat:'mp4', recordOrientation:'0', noWindow:false, timeLimit:0, pauseOnExit:'false' },
@@ -3505,6 +3572,7 @@
       // 视频源 / 显示模式联动
       if (el.dataset.g==='source' && el.dataset.k==='videoSource') toggleSourceUI();
       if (el.dataset.g==='source' && el.dataset.k==='displayMode') toggleNewDispUI();
+      if (el.dataset.g==='source' && el.dataset.k==='displayId') toggleImePolicyUI();
       onParamsChanged();
     });
   });
@@ -3651,7 +3719,7 @@
     selTrigger(el).focus();
   }
 
-  document.querySelectorAll('.sel').forEach(el=>{
+  function wireSel(el){
     const trig = selTrigger(el);
     selSync(el);
     trig.addEventListener('click', ()=>{ selOpenEl === el ? selClose(el) : selOpen(el, 1); });
@@ -3686,7 +3754,8 @@
       o.addEventListener('mousemove', ()=>{ if (selOpenEl === el){ selActive = i; selMark(el); } });
       o.addEventListener('click', ()=>{ selActive = i; selChoose(el); });
     });
-  });
+  }
+  document.querySelectorAll('.sel').forEach(wireSel);
 
   // 点击列表外、页面滚动（含 `.content` 内部滚动）、窗口缩放：一律收起；Esc 兜一道（焦点若已不在按钮上）。
   document.addEventListener('click', e=>{
@@ -3771,6 +3840,7 @@
     // display-id 只在镜像主屏时有效：非 0 与 --new-display 互斥、摄像头源下不可用。
     // 判据与 toggleNewDispUI 里那条各自写全（不依赖调用次序），同上面新显示卡片的做法。
     document.getElementById('displayIdField').classList.toggle('hidden', cam || mode!=='main');
+    toggleImePolicyUI();
   }
   function toggleNewDispUI(){
     const v = readControl(document.querySelector('[data-g=source][data-k=displayMode]'));
@@ -3780,6 +3850,14 @@
     const cam = readControl(document.querySelector('[data-g=source][data-k=videoSource]'))==='camera';
     document.getElementById('newDispCard').classList.toggle('hidden', cam || (v!=='new' && v!=='flex'));
     document.getElementById('displayIdField').classList.toggle('hidden', cam || v!=='main');
+    toggleImePolicyUI();
+  }
+  // 输入法显示策略：与产品侧字段 showWhen 同形 —— 非摄像头且（虚拟 / Flex / 指定显示 > 0）。
+  function toggleImePolicyUI(){
+    const cam = readControl(document.querySelector('[data-g=source][data-k=videoSource]'))==='camera';
+    const mode = readControl(document.querySelector('[data-g=source][data-k=displayMode]'));
+    const did = Number(readControl(document.querySelector('[data-g=source][data-k=displayId]'))) || 0;
+    document.getElementById('displayImeField').classList.toggle('hidden', cam || (mode!=='new' && mode!=='flex' && did<=0));
   }
   // range 数值回显
   const bind = (id,valId,fmt)=>{ const e=document.getElementById(id), v=document.getElementById(valId); e.addEventListener('input',()=>v.textContent=fmt(e.value)); };
@@ -4064,7 +4142,13 @@
   function issueHTML(d, iconOnly){
     const it=DEMO_ISSUES[d.id]; if(!it) return '';
     const label=escapeHtml(it.label), detail=escapeHtml(it.detail);
-    return `<span class="dev-issue ${it.tone}${iconOnly?' icon-only':''}" tabindex="0" role="img" aria-label="${label}" data-tip="${detail}"><i data-lucide="triangle-alert"></i>${iconOnly?'':label}</span>`;
+    const cls=`dev-issue ${it.tone}${iconOnly?' icon-only':''}`;
+    const inner=`<i data-lucide="triangle-alert"></i>${iconOnly?'':label}`;
+    // 只有「连接失败」可点：跳到设置页的会话输出占位；断开失败 / 删除失败等仍只展示原因。
+    if (it.label === '连接失败') {
+      return `<button class="${cls} clickable" type="button" tabindex="0" aria-label="${label}" data-tip="${detail}" data-issue="${d.id}">${inner}</button>`;
+    }
+    return `<span class="${cls}" tabindex="0" role="img" aria-label="${label}" data-tip="${detail}">${inner}</span>`;
   }
 
   function renderDeviceList(){
@@ -4104,7 +4188,7 @@
       const appsBtn = `<span class="tip-host" data-tip="${appsTip}"><button class="btn sm ghost" data-apps="${d.id}" ${appsDisabled?'disabled':''}><i data-lucide="layout-grid"></i>应用列表</button></span>`;
       const appsIconBtn = `<span class="tip-host" data-tip="${appsTip}"><button class="btn sm ghost" data-apps="${d.id}" aria-label="应用列表" ${appsDisabled?'disabled':''}><i data-lucide="layout-grid"></i></button></span>`;
       card.innerHTML = compact ? `
-        <div class="dev-main" data-pick="${d.id}">
+        <div class="dev-main" data-pick="${d.id}" role="button" tabindex="0">
           <button class="dev-handle" type="button" data-handle="${d.id}" aria-label="拖动调整设备顺序" aria-disabled="false"><i data-lucide="grip-vertical"></i></button>
           <span class="status-dot ${scls}"></span>
           <div class="dev-id">
@@ -4120,7 +4204,7 @@
             ${paramsIconBtn}
           </div>
         </div>` : `
-        <div class="dev-main" data-pick="${d.id}">
+        <div class="dev-main" data-pick="${d.id}" role="button" tabindex="0">
           <button class="dev-handle" type="button" data-handle="${d.id}" aria-label="拖动调整设备顺序" aria-disabled="false"><i data-lucide="grip-vertical"></i></button>
           <span class="status-dot ${scls}"></span>
           <div class="dev-id">
@@ -4153,9 +4237,24 @@
       box.appendChild(card);
     });
     lucide.createIcons();
-    box.querySelectorAll('[data-pick]').forEach(el=>el.addEventListener('click', e=>{
-      if (e.target.closest('[data-conn],[data-disc],[data-apps],[data-ov],[data-del],[data-edit],[data-handle],[data-cid-edit],.dev-cid-input')) return;
-      selectedId=el.dataset.pick; renderDeviceList(); renderPreview();
+    box.querySelectorAll('[data-pick]').forEach(el=>{
+      const pickDevice = () => {
+        selectedId = selectedId === el.dataset.pick ? null : el.dataset.pick;
+        renderDeviceList(); renderPreview();
+      };
+      el.addEventListener('click', e=>{
+        if (e.target.closest('[data-conn],[data-disc],[data-apps],[data-ov],[data-del],[data-edit],[data-handle],[data-cid-edit],.dev-cid-input')) return;
+        pickDevice();
+      });
+      el.addEventListener('keydown', e=>{
+        if (e.target !== el || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        pickDevice();
+      });
+    });
+    box.querySelectorAll('[data-issue]').forEach(b=>b.addEventListener('click', e=>{
+      e.stopPropagation();
+      goToSessionOutput();
     }));
     box.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click', e=>{ e.stopPropagation(); startRename(b.dataset.edit); }));
     box.querySelectorAll('[data-cid-edit]').forEach(b=>b.addEventListener('click', e=>{ e.stopPropagation(); startPortEdit(b.dataset.cidEdit); }));
@@ -4584,6 +4683,18 @@
   // 按名称 / 按包名各自记住方向（与设备排序同构）；按最近打开没有方向。
   const appsSortDirs = { name: 'asc', pkg: 'asc' };
 
+  /* 应用参数（config ㊶，演示数据）：按包名全局，仅本页内存。
+     结构与产品 config.appParams 同义：{ enabled, values:{ source:{}, video:{} } }。
+     预置一组启用值，让列表里的「参数」入口能演示启用角标。 */
+  const appParams = {
+    'com.tencent.wework': { enabled: true, values: { source: { newDisplayRes: '1280x720', displayImePolicy: 'local' }, video: { bitrate: 16 } } }
+  };
+  function isAppParamsActive(pkg){
+    const e = appParams[pkg];
+    return !!e && e.enabled === true;
+  }
+
+
   function appsPinnedSet(id){
     if (!appsPins.has(id)) appsPins.set(id, new Set());
     return appsPins.get(id);
@@ -4738,6 +4849,7 @@
         const showGroups = firstRest > 0;
         alList.innerHTML = list.map((a, i) => {
           const fixed = pinSet.has(a.pkg);
+          const paramsOn = isAppParamsActive(a.pkg);
           const label = showGroups && i === 0
             ? '<div class="al-group-label">已固定</div>'
             : showGroups && i === firstRest
@@ -4750,6 +4862,7 @@
               <button class="al-pin" type="button" data-al-pin="${escapeHtml(a.pkg)}" aria-pressed="${fixed}" aria-label="${fixed ? '取消固定' : '固定'}"><i data-lucide="${fixed ? 'pin-off' : 'pin'}"></i></button>
             </span>
             <span class="al-actions">
+              <button class="btn ghost sm${paramsOn?' params-on':''}" type="button" data-al-params="${escapeHtml(a.pkg)}" data-al-name="${escapeHtml(a.name)}" data-tip="${paramsOn?'已启用应用参数':'为该应用单独设置启动参数'}" aria-label="参数"><i data-lucide="sliders-horizontal"></i>参数</button>
               <button class="btn ghost sm" type="button" data-al-cur="${escapeHtml(a.pkg)}" data-al-name="${escapeHtml(a.name)}" data-tip="在设备主屏窗口中打开应用" aria-label="打开"><i data-lucide="monitor"></i>打开</button>
               <button class="btn ghost sm" type="button" data-al-new="${escapeHtml(a.pkg)}" data-al-name="${escapeHtml(a.name)}" data-tip="在新建窗口中使用虚拟屏打开应用" aria-label="新窗口打开"><i data-lucide="app-window"></i>新窗口打开</button>
             </span>
@@ -4870,6 +4983,203 @@
     // 打开成功后弹窗保持：只更新反馈，由用户手动关闭。
   }
 
+  /* ===================== 应用参数弹窗（config ㊶） =====================
+     外壳、三区结构与 .dp-* 控件复用设备参数弹窗；字段子集与提示取自产品
+     AppParamsDialog / params.ts，只提供子集、不含命令预览。 */
+  const appParamsModal = document.getElementById('appParamsModal');
+  const apShell = appParamsModal.querySelector('.ap-modal');
+  const apTitle = document.getElementById('apTitle');
+  const apSwitch = document.getElementById('apSwitch');
+  const apNote = document.getElementById('apNote');
+  const apBody = document.getElementById('apBody');
+  const apGrid = document.getElementById('apGrid');
+  const apReset = document.getElementById('apReset');
+  const apExpand = document.getElementById('apExpand');
+  const apExpandTip = document.getElementById('apExpandTip');
+  let apPackage = null;
+  let apAppName = '';
+  let apExpanded = false;
+
+  const AP_SECTIONS = [
+    { title:'虚拟显示器', fields:[
+      { g:'source', k:'newDisplayRes', label:'--new-display', kind:'text', placeholder:'1920x1080',
+        hint:'留空沿用设备 / 全局参数；都未设置时由 scrcpy 决定：非 Flex 用主屏尺寸与密度，Flex 用 1280x960/160',
+        help:['虚拟显示器的分辨率，格式为「宽x高」。','它与下方的密度一起拼成 --new-display=宽x高/密度：只填密度时分辨率沿用主屏尺寸。'] },
+      { g:'source', k:'newDisplayDpi', label:'密度 DPI', kind:'number', min:72, max:1000,
+        hint:'留空沿用设备 / 全局参数；都未设置时按主屏密度缩放到新分辨率（Flex 用 160）',
+        help:['虚拟显示器的像素密度，与分辨率一起决定新屏上界面元素的大小。','同一分辨率下密度越大，界面元素越大、可容纳的内容越少。'] },
+      { g:'source', k:'displayImePolicy', label:'输入法显示策略', kind:'select',
+        opts:[['','默认（local）'],['local','local'],['fallback','fallback'],['hide','hide']],
+        hint:'仅虚拟显示器 / Flex / 指定显示生效',
+        help:['local 让输入法显示在发起输入的窗口内；fallback 显示在默认显示器；hide 隐藏输入法。','应用打开默认使用 local；显式设置后不再自动补 local。'] },
+      { g:'source', k:'noVdDestroy', label:'--no-vd-destroy-content', kind:'toggle', hint:'移到主屏而非销毁',
+        help:['关闭虚拟显示器时，把其中运行的应用移到主屏，而不是随虚拟屏一起销毁。','只在虚拟显示器与 Flex Display 下有意义。'] },
+    ]},
+    { title:'视频与编码', fields:[
+      { g:'video', k:'maxFps', label:'--max-fps', kind:'range', min:0, max:240, step:1, fmt:v=>v==0?'不限制':v+' fps',
+        help:['限制采集帧率，Android 10 起获得官方支持。','实际帧率随画面变化：静止画面不会跑满上限。'] },
+      { g:'video', k:'bitrate', label:'--video-bit-rate', kind:'range', min:0, max:64, step:1, fmt:v=>v==0?'自动':v+' Mbps',
+        help:['视频编码的比特率，scrcpy 默认 8 Mbps。','越高画面越清晰，占用的带宽与解码资源也越多。'] },
+      { g:'video', k:'videoCodec', label:'--video-codec', kind:'select',
+        opts:[['','自动'],['h264','h264'],['h265','h265'],['av1','av1'],['vp8','vp8'],['vp9','vp9']],
+        help:['选择视频编码格式。h264 是 scrcpy 的默认值，延迟最低；h265 画质更好但延迟更高；av1 在现有 Android 设备上的编码器还很罕见。','选「自动」时按 scrcpy 自身的默认决定。'] },
+    ]},
+  ];
+
+  function apValue(pkg, g, k){
+    const e = appParams[pkg];
+    return (e && e.values[g] && (k in e.values[g])) ? e.values[g][k] : (defaults[g] ? defaults[g][k] : '');
+  }
+  function apCount(pkg){ const e=appParams[pkg]; if(!e) return 0; let n=0; for(const g in e.values) for(const k in e.values[g]) n++; return n; }
+  function findApField(g, k){
+    for (const s of AP_SECTIONS) for (const f of s.fields) if (f.g === g && f.k === k) return f;
+    return null;
+  }
+  function setAppParam(pkg, g, k, val){
+    const e = appParams[pkg] || (appParams[pkg] = { enabled:false, values:{} });
+    (e.values[g] ||= {})[k] = val;
+  }
+
+  function apSelHtml(f, val){
+    const cur = String(val ?? '');
+    const opts = (f.opts || []).map(([v, t]) => {
+      const on = String(v) === cur;
+      return `<button class="sel-opt" type="button" role="option" data-v="${escapeHtml(v)}" aria-selected="${on}">${escapeHtml(t)}</button>`;
+    }).join('');
+    const hit = (f.opts || []).find(([v]) => String(v) === cur);
+    const text = hit ? hit[1] : '';
+    return `<div class="sel" data-apk="${f.g}.${f.k}" data-k="ap-${f.k}" data-t="select" data-v="${escapeHtml(cur)}">
+      <button class="sel-trigger" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="${escapeHtml(f.label)}"><span class="sel-text">${escapeHtml(text)}</span><i data-lucide="chevron-down"></i></button>
+      <div class="sel-list hidden" role="listbox" aria-label="${escapeHtml(f.label)}">${opts}</div>
+    </div>`;
+  }
+
+  function apFieldHtml(pkg, f){
+    const val = apValue(pkg, f.g, f.k);
+    const help = `<span class="fhelp"><button class="fhelp-btn" type="button" aria-label="${escapeHtml(f.label)}的说明"><i data-lucide="circle-help"></i></button><span class="fhelp-panel"><span class="fhelp-title">${escapeHtml(f.label)}</span>${f.help.map(p=>`<span class="fhelp-p">${escapeHtml(p)}</span>`).join('')}</span></span>`;
+    const open = `<div class="field"><span class="flabel">${escapeHtml(f.label)}${help}</span>`;
+    let control;
+    if (f.kind === 'range'){
+      control = `<div class="range-row"><input type="range" min="${f.min}" max="${f.max}" step="${f.step}" data-apk="${f.g}.${f.k}" value="${Number(val) || 0}"><span class="range-val">${f.fmt(Number(val) || 0)}</span></div>`;
+    } else if (f.kind === 'toggle'){
+      control = `<div class="toggle"><span class="t-label">${escapeHtml(f.hint || '')}</span><label class="switch"><input type="checkbox" data-apk="${f.g}.${f.k}" ${val ? 'checked' : ''}><span class="slider"></span></label></div>`;
+    } else if (f.kind === 'select'){
+      control = apSelHtml(f, val);
+    } else {
+      const min = (f.kind === 'number' && f.min != null) ? ` min="${f.min}"` : '';
+      const max = (f.kind === 'number' && f.max != null) ? ` max="${f.max}"` : '';
+      const ph = f.placeholder ? ` placeholder="${escapeHtml(f.placeholder)}"` : '';
+      control = `<input type="${f.kind === 'number' ? 'number' : 'text'}"${min}${max}${ph} data-apk="${f.g}.${f.k}" value="${escapeHtml(String(val ?? ''))}">`;
+    }
+    const hint = (f.kind !== 'toggle' && f.hint) ? `<div class="hint">${escapeHtml(f.hint)}</div>` : '';
+    return `${open}${control}${hint}</div>`;
+  }
+
+  function syncApToggleUI(){
+    const enabled = apPackage ? isAppParamsActive(apPackage) : false;
+    apSwitch.checked = enabled;
+    apGrid.className = 'dp-grid' + (enabled ? '' : ' ov-off');
+    apNote.hidden = !(!enabled && apCount(apPackage) > 0);
+  }
+
+  function syncApExpandBtn(){
+    const label = apExpanded ? '缩小' : '扩大';
+    apExpand.setAttribute('aria-label', label);
+    apExpand.setAttribute('aria-pressed', String(apExpanded));
+    apExpand.innerHTML = `<i data-lucide="${apExpanded ? 'minimize-2' : 'maximize-2'}"></i>`;
+    apExpandTip.dataset.tip = label;
+    lucide.createIcons();
+    if (window.__tipRefresh) window.__tipRefresh();
+  }
+
+  function renderAppParamsDialog(){
+    if (!apPackage) return;
+    apTitle.textContent = `「${apAppName}」的应用参数`;
+    apGrid.innerHTML = AP_SECTIONS.map(sec => {
+      const fields = sec.fields.map(f => apFieldHtml(apPackage, f)).join('');
+      return `<section class="card"><h3>${escapeHtml(sec.title)}</h3>${fields}</section>`;
+    }).join('');
+    lucide.createIcons();
+    paintRanges(apGrid);
+    apGrid.querySelectorAll('.sel').forEach(el => { wireSel(el); selSync(el); });
+    apBody.classList.remove('panel-up');
+    apBody.scrollTop = 0;
+    syncApToggleUI();
+  }
+
+  function openAppParamsDialog(pkg, name){
+    apPackage = pkg;
+    apAppName = name || pkg;
+    apExpanded = false;
+    apShell.classList.remove('expanded');
+    syncApExpandBtn();
+    renderAppParamsDialog();
+    appParamsModal.classList.remove('closing');
+    appParamsModal.classList.add('show');
+  }
+  function closeAppParamsDialog(){
+    if (!appParamsModal.classList.contains('show') || appParamsModal.classList.contains('closing')) return;
+    appParamsModal.classList.add('closing');
+  }
+
+  apGrid.addEventListener('input', e => {
+    const el = e.target.closest('[data-apk]');
+    if (!el || !apPackage) return;
+    const [g, k] = el.dataset.apk.split('.');
+    let v;
+    if (el.matches('.sel')) v = el.dataset.v ?? '';
+    else if (el.type === 'checkbox') v = el.checked;
+    else if (el.type === 'range' || el.type === 'number') v = el.value === '' ? '' : Number(el.value);
+    else v = el.value;
+    setAppParam(apPackage, g, k, v);
+    const rv = el.closest('.field')?.querySelector('.range-val');
+    const f = findApField(g, k);
+    if (rv && f && f.fmt) rv.textContent = f.fmt(Number(v) || 0);
+    syncApToggleUI();
+  });
+  apGrid.addEventListener('change', e => {
+    const el = e.target.closest('[data-apk]');
+    if (!el || !apPackage || el.type !== 'checkbox') return;
+    const [g, k] = el.dataset.apk.split('.');
+    setAppParam(apPackage, g, k, el.checked);
+    syncApToggleUI();
+  });
+  apSwitch.addEventListener('change', () => {
+    if (!apPackage) return;
+    const e = appParams[apPackage] || (appParams[apPackage] = { enabled:false, values:{} });
+    e.enabled = apSwitch.checked;
+    syncApToggleUI();
+    renderApps();
+  });
+  apReset.addEventListener('click', () => {
+    if (!apPackage) return;
+    delete appParams[apPackage];
+    renderAppParamsDialog();
+    renderApps();
+  });
+  apExpand.addEventListener('click', () => {
+    apExpanded = !apExpanded;
+    apShell.classList.toggle('expanded', apExpanded);
+    syncApExpandBtn();
+  });
+  document.getElementById('apClose').addEventListener('click', closeAppParamsDialog);
+  appParamsModal.addEventListener('click', e => { if (e.target === appParamsModal) closeAppParamsDialog(); });
+  appParamsModal.addEventListener('animationend', e => {
+    if (e.animationName !== 'about-fade-out' || !appParamsModal.classList.contains('closing')) return;
+    appParamsModal.classList.remove('show', 'closing');
+    apPackage = null;
+  });
+  // 帮助面板择向：与设备参数弹窗同一阈值。
+  apBody.addEventListener('pointerover', e => {
+    const field = e.target.closest?.('.field'); if (!field) return;
+    apBody.classList.toggle('panel-up', apBody.getBoundingClientRect().bottom - field.getBoundingClientRect().bottom < 220);
+  });
+  apBody.addEventListener('focusin', e => {
+    const field = e.target.closest?.('.field'); if (!field) return;
+    apBody.classList.toggle('panel-up', apBody.getBoundingClientRect().bottom - field.getBoundingClientRect().bottom < 220);
+  });
+  apBody.addEventListener('pointerleave', () => apBody.classList.remove('panel-up'));
+
   alRefresh.addEventListener('click', () => {
     if (!appsLoading) loadApps(true);
   });
@@ -4936,6 +5246,9 @@
   });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || !appsModal.classList.contains('show')) return;
+    // 自绘下拉已处理过 Esc（关闭选项列表）时不再往上关弹窗。
+    if (e.defaultPrevented) return;
+    if (appParamsModal.classList.contains('show')) { closeAppParamsDialog(); return; }
     if (appsSortOpen) { closeAppsSort(); return; }
     closeAppsDialog();
   });
@@ -4955,6 +5268,8 @@
     }
     const retry = e.target.closest('[data-al-retry]');
     if (retry) { loadApps(true); return; }
+    const apb = e.target.closest('[data-al-params]');
+    if (apb) { openAppParamsDialog(apb.dataset.alParams, apb.dataset.alName); return; }
     const nx = e.target.closest('[data-al-new]');
     if (nx) { openAppFromDialog('new', nx.dataset.alNew, nx.dataset.alName); return; }
     const cur = e.target.closest('[data-al-cur]');
@@ -5035,6 +5350,14 @@
     const noBar = sec==='environment' || sec==='settings';
     document.querySelector('.main').classList.toggle('no-bar', noBar);
     document.querySelector('.launchbar').style.display = noBar ? 'none' : '';
+  }
+  // 「连接失败」问题指示的点击目标：切到设置页并把会话输出占位滚到可视区。
+  // 原型不演示真实会话输出，这里只演示「跳到该卡片」这一行为。
+  function goToSessionOutput(){
+    gotoSection('settings');
+    const box = document.getElementById('sessionOutputPlaceholder');
+    if (!box) return;
+    requestAnimationFrame(() => box.scrollIntoView({ block: 'center', behavior: 'smooth' }));
   }
   document.getElementById('nav').addEventListener('click', e=>{
     const item=e.target.closest('.nav-item'); if(!item) return;
