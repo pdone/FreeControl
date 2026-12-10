@@ -44,6 +44,11 @@
     --accent-soft:  color-mix(in srgb, var(--accent) 14%, transparent);  /* 选中背景（含弹窗图标底） */
     --accent-weak:  color-mix(in srgb, var(--accent) 5%,  transparent);  /* 极淡提示条背景 */
     --accent-line:  color-mix(in srgb, var(--accent) 40%, transparent);  /* tag 描边 */
+    /* 强调色实底（主按钮 / 分段选中指示块）及其墨色、悬停底色：深色下白墨成对退让
+       （见脚本 solidColors）；浅色与黑墨预设直通主题色本身。 */
+    --accent-solid: color-mix(in srgb, var(--accent) 90%, #000);
+    --accent-solid-ink: color-mix(in srgb, var(--accent-ink) 90%, var(--accent));
+    --accent-solid-hover: color-mix(in srgb, var(--accent) 84%, #000);
     /* 半透明面：顶栏 / 命令条 / 模态遮罩。进 token 是为了浅色主题能换一份取值 ——
        写死深色 rgba 的话，浅色下会露出三块深色。 */
     --topbar-bg: rgba(20,23,29,.6);
@@ -105,6 +110,10 @@
     --accent-text:  color-mix(in srgb, var(--accent) 72%, #000);
     --accent-soft:  color-mix(in srgb, var(--accent) 12%, transparent);
     --accent-line:  color-mix(in srgb, var(--accent) 45%, transparent);
+    /* 实底一族在浅色下直通主题色与白/黑墨，悬停保持既有的 88% 压暗。 */
+    --accent-solid: var(--accent);
+    --accent-solid-ink: var(--accent-ink);
+    --accent-solid-hover: color-mix(in srgb, var(--accent) 88%, #000);
     /* 语义色在浅色下作文字用，需要更深的取值（12px 药丸文字须可读）。 */
     --danger: #dc2626;
     --success: #047857;
@@ -565,13 +574,13 @@
 
   .seg { position: relative; display: inline-flex; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 3px; gap: 3px; flex-wrap: wrap; }
   .seg button { position: relative; z-index: 1; border: none; background: transparent; color: var(--text-dim); padding: 7px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; font-family: inherit; transition: .12s; }
-  .seg button.active { color: var(--accent-ink); }
+  .seg button.active { color: var(--accent-solid-ink); }
   /* 条件不满足时整组不可用（如关闭自动检查时的检查频率）：按钮变淡、不给手形；
      选中指示块由 initSegIndicators 按 disabled 同步写成 0.5。 */
   .seg button:disabled { opacity: .5; cursor: not-allowed; }
   /* 选中切换的滑动指示块（spec app-shell「分段控件的选中切换动画」/ config ㉟）：
      与产品侧同一套几何、时长与降级；主题模式组由整页过渡承载，指示块直接换位。 */
-  .seg-indicator { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 6px; background: var(--accent); opacity: 0; pointer-events: none; transition: transform 160ms ease, width 160ms ease, height 160ms ease, background-color 120ms ease; }
+  .seg-indicator { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 6px; background: var(--accent-solid); opacity: 0; pointer-events: none; transition: transform 160ms ease, width 160ms ease, height 160ms ease, background-color 120ms ease; }
   .seg-indicator.no-anim { transition: none; }
   @media (prefers-reduced-motion: reduce) { .seg-indicator { transition: background-color 120ms ease; } }
 
@@ -782,8 +791,8 @@
   .btn { border: 1px solid var(--border); background: var(--panel-2); color: var(--text); padding: 9px 14px; border-radius: var(--radius-sm); cursor: pointer; font-size: 13px; font-family: inherit; transition: .16s; display: inline-flex; align-items: center; gap: 7px; }
   .btn:hover { border-color: var(--border-strong); }
   .btn svg { width: 15px; height: 15px; stroke: currentColor; }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-  .btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }   /* 压暗而非提亮：提亮会把白字对比度压到 ~3.5:1，压暗反而升到 ~5.4:1 */
+  .btn.primary { background: var(--accent-solid); border-color: var(--accent-solid); color: var(--accent-solid-ink); font-weight: 600; }
+  .btn.primary:hover { background: var(--accent-solid-hover); }   /* 实底再压一档（深色白墨 84%、浅色与黑墨 88%）：压暗而非提亮，提亮会把白字压到 ~3.5:1 */
   .btn.ghost { background: transparent; }
   .btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
   .btn.danger:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); }
@@ -6885,8 +6894,8 @@
      持久化由产品侧的配置文件承担（ui.theme / ui.accent）。
      - 主题模式：system 时读 matchMedia 并监听变化；dark / light 固定。
      - 主题色：预设 + 自定义取色（原生 input[type=color]）；--accent 写到 :root 行内样式，
-       --accent-ink 按亮度取白/黑。
-     - 强调色系其余变量留在 CSS 里按主题派生，脚本只写这两个变量。 */
+       --accent-ink 按亮度取白/黑，实底一族的 --accent-solid / -ink / -hover 由 solidColors 派生。
+     - 强调色系其余变量留在 CSS 里按主题派生，脚本只写上面这几个变量。 */
   /* 预设（2026-10-19 用户选定）：出厂 indigo 不变，其余为 Flat UI 色系。
      亮度差得较大，实底文字由 inkFor 逐色取白/黑（indigo 与紫水晶用白字，其余偏亮的色用黑字）。 */
   const ACCENTS=[
@@ -6962,6 +6971,20 @@
       text:rgbCss(ensureContrast(textBase,[soft,s.code,s.panel],4.6,toward)),
     };
   }
+  /* 强调色实底：与产品 theme.ts 的 solidColors 同一口径 —— 深色 + 白墨成对退让
+     （实底压暗 10%、墨色退 10%、悬停 84%），黑墨与浅色直通原值。 */
+  function solidColors(hex,theme){
+    const accent=hexToRgb(hex);
+    const ink=inkFor(hex);
+    if(theme==='dark' && ink==='#fff'){
+      return {
+        solid:rgbCss(mixRgb(accent,[0,0,0],0.9)),
+        ink:rgbCss(mixRgb([255,255,255],accent,0.9)),
+        hover:rgbCss(mixRgb(accent,[0,0,0],0.84)),
+      };
+    }
+    return { solid:hex, ink, hover:rgbCss(mixRgb(accent,[0,0,0],0.88)) };
+  }
   const prefersLight=window.matchMedia('(prefers-color-scheme: light)');
   const prefersReduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   let themeApplied=false;
@@ -7003,10 +7026,14 @@
     accentHex=hex;
     const theme=document.documentElement.dataset.theme || 'dark';
     const d=derivedColors(hex,theme);
+    const s=solidColors(hex,theme);
     document.documentElement.style.setProperty('--accent',hex);
     document.documentElement.style.setProperty('--accent-ink',inkFor(hex));
     document.documentElement.style.setProperty('--accent-hover',d.hover);
     document.documentElement.style.setProperty('--accent-text',d.text);
+    document.documentElement.style.setProperty('--accent-solid',s.solid);
+    document.documentElement.style.setProperty('--accent-solid-ink',s.ink);
+    document.documentElement.style.setProperty('--accent-solid-hover',s.hover);
     const v=document.getElementById('accentValue'); if(v) v.textContent=hex;
     // 当前色不与任何预设重合 ⇒ 自定义色块承担选中标记（外环 + 对号，对号取该色的 ink）
     const isCustom=!ACCENTS.some(a=>a.v.toLowerCase()===hex.toLowerCase());

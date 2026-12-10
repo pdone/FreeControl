@@ -40,6 +40,12 @@
   --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent); /* 选中背景 */
   --accent-weak: color-mix(in srgb, var(--accent) 5%, transparent); /* 极淡提示条背景 */
   --accent-line: color-mix(in srgb, var(--accent) 40%, transparent); /* tag 描边 */
+  /* 强调色实底（主按钮 / 分段选中指示块）及其墨色、悬停底色。
+     深色下白墨要成对退让才不刺眼：靛蓝白字本就贴着 4.5 线下沿，实底必须一起压暗，
+     退让后为 4.69:1（见 theme.ts 的 solidColors）。浅色与黑墨预设直通主题色本身。 */
+  --accent-solid: color-mix(in srgb, var(--accent) 90%, #000);
+  --accent-solid-ink: color-mix(in srgb, var(--accent-ink) 90%, var(--accent));
+  --accent-solid-hover: color-mix(in srgb, var(--accent) 84%, #000);
   /* 半透明面：顶栏 / 命令条 / 模态遮罩。进 token 是为了浅色主题能换一份取值 ——
      写死深色 rgba 的话，浅色下会露出三块深色。 */
   --topbar-bg: rgba(20, 23, 29, 0.6);
@@ -103,6 +109,10 @@
   --accent-text: color-mix(in srgb, var(--accent) 72%, #000);
   --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
   --accent-line: color-mix(in srgb, var(--accent) 45%, transparent);
+  /* 实底一族在浅色下直通主题色与白/黑墨，悬停保持既有的 88% 压暗。 */
+  --accent-solid: var(--accent);
+  --accent-solid-ink: var(--accent-ink);
+  --accent-solid-hover: color-mix(in srgb, var(--accent) 88%, #000);
   /* 语义色在浅色下作文字用，需要更深的取值（12px 药丸文字须可读）。 */
   --danger: #dc2626;
   --success: #047857;
@@ -136,6 +146,9 @@
     --accent-text: color-mix(in srgb, var(--accent) 72%, #000);
     --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
     --accent-line: color-mix(in srgb, var(--accent) 45%, transparent);
+    --accent-solid: var(--accent);
+    --accent-solid-ink: var(--accent-ink);
+    --accent-solid-hover: color-mix(in srgb, var(--accent) 88%, #000);
     --danger: #dc2626;
     --success: #047857;
     --warn: #b45309;
@@ -1858,7 +1871,7 @@ textarea[aria-invalid='true'] {
   transition: 0.12s;
 }
 .seg button.active {
-  color: var(--accent-ink);
+  color: var(--accent-solid-ink);
 }
 /* 条件不满足时整组不可用（如关闭自动检查时的检查频率）：按钮变淡、不给手形；
    选中指示块由 segSlide 按 `disabled` 同步写成 0.5。 */
@@ -1876,7 +1889,7 @@ textarea[aria-invalid='true'] {
   top: 0;
   z-index: 0;
   border-radius: 6px;
-  background: var(--accent);
+  background: var(--accent-solid);
   opacity: 0;
   pointer-events: none;
   transition: transform 160ms ease, width 160ms ease, height 160ms ease,
@@ -2680,14 +2693,14 @@ button.ext-link:hover {
   stroke: currentColor;
 }
 .btn.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: var(--accent-solid-ink);
   font-weight: 600;
 }
 .btn.primary:hover {
-  background: color-mix(in srgb, var(--accent) 88%, #000);
-} /* 压暗而非提亮：提亮把白字压到 ~3.5:1，压暗升到 ~5.4:1 */
+  background: var(--accent-solid-hover);
+} /* 实底再压一档（深色白墨 84%、浅色与黑墨 88%）：压暗而非提亮，提亮会把白字压到 ~3.5:1 */
 .btn.ghost {
   background: transparent;
 }

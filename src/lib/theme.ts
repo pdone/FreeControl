@@ -3,10 +3,12 @@
 // 三件事：
 // - 决定**生效主题**：`system` 取系统深浅色，`dark` / `light` 固定；
 // - 把解析结果写到 `<html data-theme>`，由 `app.css` 的两套 token 承接；
-// - 把主题色写到 `--accent`，并按亮度决定 `--accent-ink`（压在实底上的文字色）。
+// - 把主题色写到 `--accent`，并按亮度决定 `--accent-ink`（压在实底上的文字色）；
+// - 写入实底一族的 `--accent-solid` / `--accent-solid-ink` / `--accent-solid-hover`
+//   （深色白墨成对退让，见 `solidColors`）。
 //
-// 这里只写这两个变量：强调色系的其余取值留在 CSS 里按主题派生（见 `app.css` 的
-// `:root[data-theme='light']` 那一套），因此换颜色不会漏掉任何一处组件样式。
+// CSS 里另有一份同值的首帧回退（`app.css` 的两套主题块）；组件样式一律引用这些变量，
+// 换颜色不会漏掉任何一处。
 // 纯函数（`normalizeHex` / `relativeLuminance` / `inkFor` / `resolveTheme`）与 DOM 解耦，
 // 便于按本仓既有做法用 esbuild 打包后直接核对。
 import type { MessageKey } from './i18n/zh';
@@ -111,6 +113,9 @@ export function resolveTheme(mode: ThemeMode, prefersLight: boolean): ResolvedTh
 
 type Rgb = [number, number, number];
 
+/** 实底压暗的方向。 */
+const BLACK: Rgb = [0, 0, 0];
+
 /** 浅色主题正文承载面（tag 在卡片白底、导航选中在侧栏底、code 在自己的底上）。 */
 const LIGHT_SURFACES: { soft: Rgb; code: Rgb; panel: Rgb } = {
   // 12% accent 会叠在下面，故 soft 要在运行时按 accent 合成（见 derivedColors）
@@ -196,6 +201,30 @@ function derivedColors(accent: Rgb, theme: ResolvedTheme): { hover: string; text
   };
 }
 
+/**
+ * 强调色实底（主按钮 / 分段控件选中指示块）的三个取值。
+ *
+ * 深色主题且墨色为白时成对退让：实底压暗 10%、墨色向实底退 10%、悬停再压到 84%。
+ * 靛蓝白字原有 4.47:1（贴着 AA 线下沿），单让墨色会跌破 4.5，所以实底必须一起
+ * 让出对比度——退让后为 4.69:1。黑墨（亮色预设）与浅色主题直通原值：黑字对深底
+ * 本有余量，压暗反而伤对比度（茜草红 5.50 → 4.57）；浅色主题维持既有观感。
+ */
+export function solidColors(
+  accent: string,
+  theme: ResolvedTheme,
+  ink: '#fff' | '#000',
+): { solid: string; solidInk: string; solidHover: string } {
+  const rgb = hexToRgb(accent);
+  if (theme === 'dark' && ink === '#fff') {
+    return {
+      solid: rgbCss(mixRgb(rgb, BLACK, 0.9)),
+      solidInk: rgbCss(mixRgb([255, 255, 255], rgb, 0.9)),
+      solidHover: rgbCss(mixRgb(rgb, BLACK, 0.84)),
+    };
+  }
+  return { solid: accent, solidInk: ink, solidHover: rgbCss(mixRgb(rgb, BLACK, 0.88)) };
+}
+
 let currentMode: ThemeMode = DEFAULT_THEME;
 let media: MediaQueryList | null = null;
 
@@ -217,17 +246,24 @@ let lastResolvedTheme: ResolvedTheme | null = null;
 
 function writeAppearance(resolved: ResolvedTheme, accent: string): void {
   const root = document.documentElement;
+  const ink = inkFor(accent);
   root.dataset.theme = resolved;
   root.style.setProperty('--accent', accent);
-  root.style.setProperty('--accent-ink', inkFor(accent));
+  root.style.setProperty('--accent-ink', ink);
   // 两个派生色按当前主题的承载面兜底到 4.5:1（见 derivedColors 的说明）。
   const derived = derivedColors(hexToRgb(accent), resolved);
   root.style.setProperty('--accent-hover', derived.hover);
   root.style.setProperty('--accent-text', derived.text);
+  // 实底与它的墨色成对派生：深色白墨退让、黑墨与浅色直通（见 solidColors）。
+  const solid = solidColors(accent, resolved, ink);
+  root.style.setProperty('--accent-solid', solid.solid);
+  root.style.setProperty('--accent-solid-ink', solid.solidInk);
+  root.style.setProperty('--accent-solid-hover', solid.solidHover);
 }
 
 /**
- * 应用一份外观偏好：解析主题、写 `data-theme`、写 `--accent` 与 `--accent-ink`。
+ * 应用一份外观偏好：解析主题、写 `data-theme`，并写入强调色一族变量
+ * （`--accent` / `--accent-ink`、派生高亮与文字色、实底一族；见 `writeAppearance`）。
  *
  * 幂等、无副作用累积；配置每次变化调一次即可。非浏览器环境（如纯函数核对脚本）
  * 只更新模块内状态，不碰 DOM。
