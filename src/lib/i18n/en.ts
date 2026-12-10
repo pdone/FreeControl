@@ -466,7 +466,7 @@ export const en: Record<MessageKey, string> = {
   "channel.official": "GitHub direct",
   "channel.proxy": "Proxy {url}",
   "device.subtitle":
-    "Manage all devices: give each one an alias and map it to a connection ID (USB uses a serial, Wi-Fi uses IP:port). Check live status, connect or disconnect one or all devices, and select a device to inspect its command. The parameter pages set global parameters; open Parameters to set device parameters for a device (these take priority over global parameters).",
+    "Give each one an alias and map it to a connection ID (USB uses a serial, Wi-Fi uses IP:port). Check live status, connect or disconnect one or all devices.",
   "device.add": "Add device",
   "device.connectAll": "Connect all",
   "device.connectAllTip":
@@ -506,7 +506,7 @@ export const en: Record<MessageKey, string> = {
     "No devices yet. Add your first device with a USB serial or a Wi-Fi IP:port.",
   "device.aliasAria": "Device alias",
   "device.renameAria": "Rename",
-  "device.overrideActive": "Device parameters on",
+  "device.overrideActive": "Device parameters on, taking priority over global parameters",
   "device.connectionPending": "(pending)",
   "device.offlineTryConnect": "Can try to connect",
   "device.offlineNotConnectable": "Cannot connect",
@@ -575,7 +575,7 @@ export const en: Record<MessageKey, string> = {
   "appParams.reset": "Reset to defaults",
   "appParams.resetTip": "Clear all parameters for this app and fall back to device and global parameters",
   "device.params": "Parameters",
-  "device.paramsTip": "Set this device's launch parameters",
+  "device.paramsTip": "Parameter pages set global parameters; settings here apply to this device and take priority over global parameters",
   "device.delete": "Delete",
   "device.deleteTip": "Delete this device (also clears its device parameters)",
   "device.overrideTitle": "Device parameters for \"{alias}\"",

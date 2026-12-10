@@ -1216,7 +1216,7 @@
     <div class="content">
       <!-- ============ 设备（管理 + 连接合并） ============ -->
       <section class="section active" id="sec-devices">
-        <div class="sec-head"><h2>设备</h2><p>统一管理所有设备：为每台设备设置别名并映射到连接标识（serial 或 IP:端口），查看实时状态，批量或单独连接 / 断开。点选某台设备查看其拼装命令；各参数页设置的是全局参数，点「参数」可为该设备单独设置设备参数（优先于全局参数）。</p></div>
+        <div class="sec-head"><h2>设备</h2><p>为每台设备设置别名并映射到连接标识（USB 为 serial，WiFi 为 IP:端口），查看实时状态，批量或单独连接 / 断开。</p></div>
         <div class="dev-toolbar">
           <button class="btn sm primary" id="addDeviceBtn"><i data-lucide="plus"></i>添加设备</button>
           <button class="btn sm" id="connAll" data-tip="连接所有在线且未连接的设备（离线设备不会被尝试连接）"><i data-lucide="zap"></i>全部连接</button>
@@ -2516,7 +2516,7 @@
   "收起": "Collapse",
   "0 台设备": "0 devices",
   "scrcpy 就绪": "scrcpy ready",
-  "统一管理所有设备：为每台设备设置别名并映射到连接标识（serial 或 IP:端口），查看实时状态，批量或单独连接 / 断开。点选某台设备查看其拼装命令；各参数页设置的是全局参数，点「参数」可为该设备单独设置设备参数（优先于全局参数）。": "Manage all devices: give each one an alias mapped to its connection ID (serial or IP:port), watch live status, and connect or disconnect one at a time or all at once. Select a device to see the command it would run. The parameter pages set global parameters; open Parameters to set device parameters for a device (these take priority over global parameters).",
+  "为每台设备设置别名并映射到连接标识（USB 为 serial，WiFi 为 IP:端口），查看实时状态，批量或单独连接 / 断开。": "Give each one an alias and map it to a connection ID (USB uses a serial, Wi-Fi uses IP:port). Check live status, connect or disconnect one or all devices.",
   "添加设备": "Add device",
   "全部连接": "Connect all",
   "全部断开": "Disconnect all",
@@ -3073,32 +3073,28 @@
   "连接": "Connect",
   "最后 {0}": "Last {0}",
   "参数": "Parameters",
-  "设置该设备的启动参数": "Set this device's launch parameters",
+  "各参数页设置的是全局参数；可在此为该设备单独设置参数，设备参数优先于全局参数": "Parameter pages set global parameters; settings here apply to this device and take priority over global parameters",
+  "已启用设备参数，优先于全局参数": "Device parameters on, taking priority over global parameters",
   "删除": "Delete",
   "应用列表": "APP List",
-  "为该应用单独设置启动参数": "Set launch parameters for this app",
+  "为该应用单独设置启动参数": "Set launch parameters for this app only",
   "已启用应用参数": "App parameters on",
   "「{0}」的应用参数": "App parameters for \"{0}\"",
   "应用参数": "App parameters",
-  "优先级：应用参数 > 设备参数 > 全局参数；仅用于「新窗口打开」，留空沿用，按包名保存。": "Priority: app > device > global. Used only by \"Open in new window\"; blank fields fall back; saved per package.",
+  "优先级：应用参数 > 设备参数 > 全局参数；仅用于「新窗口打开」，留空沿用，按包名保存。": "Priority: app parameters > device parameters > global parameters; applies only to \"Open in new window\"; empty fields inherit and are saved by package.",
   "启用 / 停用应用参数（停用后该应用改用设备 / 全局参数，已填写的应用参数仍保留）": "Enable or disable app parameters (when off, device/global parameters apply; filled app values are kept)",
   "应用参数已停用 · 取值已保留": "App parameters off · values kept",
-  "应用参数的说明": "About app parameters",
+  "应用参数的说明": "About App parameters",
   "清空该应用的全部参数，回落到设备参数与全局参数": "Clear all parameters for this app and fall back to device and global parameters",
-  "视频与编码": "Video & encoding",
-  "输入法显示策略": "Display IME policy",
-  "仅虚拟显示器 / Flex / 指定显示生效": "Only applies to virtual display / Flex / specified display",
-  "local 让输入法显示在发起输入的窗口内；fallback 显示在默认显示器；hide 隐藏输入法。": "local shows the IME in the window that started input; fallback shows it on the default display; hide hides the IME.",
-  "应用打开默认使用 local；显式设置后不再自动补 local。": "Opening an app defaults to local; once set explicitly, local is no longer added automatically.",
+  "视频与编码": "Video & codec",
+  "输入法显示策略": "IME display policy",
+  "仅虚拟显示器 / Flex / 指定显示生效": "Only applies to a virtual display, Flex or a secondary display",
+  "local 让输入法显示在发起输入的窗口内；fallback 显示在默认显示器；hide 隐藏输入法。": "local shows the IME on the window where input occurs; fallback shows it on the default display; hide hides the IME.",
+  "应用打开默认使用 local；显式设置后不再自动补 local。": "App launches default to local; an explicit value is no longer auto-filled.",
   "默认（local）": "Default (local)",
-  "留空沿用设备 / 全局参数；都未设置时由 scrcpy 决定：非 Flex 用主屏尺寸与密度，Flex 用 1280x960/160": "Blank falls back to device/global parameters; when neither is set, scrcpy decides: main-screen size and density for non-Flex, 1280x960/160 for Flex",
-  "留空沿用设备 / 全局参数；都未设置时按主屏密度缩放到新分辨率（Flex 用 160）": "Blank falls back to device/global parameters; when neither is set, main-screen density is scaled to the new resolution (160 for Flex)",
-  "输入法显示策略的说明": "About display IME policy",
-  "--max-fps的说明": "About --max-fps",
-  "--video-bit-rate的说明": "About --video-bit-rate",
-  "--video-codec的说明": "About --video-codec",
-  "--new-display的说明": "About --new-display",
-  "--no-vd-destroy-content的说明": "About --no-vd-destroy-content",
+  "留空沿用设备 / 全局参数；都未设置时由 scrcpy 决定：非 Flex 用主屏尺寸与密度，Flex 用 1280x960/160": "Empty inherits device/global parameters; if neither sets it, scrcpy decides: non-Flex uses the main display size and density, Flex uses 1280x960/160",
+  "留空沿用设备 / 全局参数；都未设置时按主屏密度缩放到新分辨率（Flex 用 160）": "Empty inherits device/global parameters; if neither sets it, the main density is scaled to the new resolution (Flex uses 160)",
+  "输入法显示策略的说明": "About IME display policy",
   "查看并打开该设备上的应用": "Browse and open apps on this device",
   "设备离线：adb 中未检测到该设备，无法读取应用列表": "The device is offline: adb does not see it, so its apps cannot be listed",
   "刷新列表": "Refresh list",
@@ -4175,10 +4171,12 @@
         : `<span class="tip-host" data-tip="${connTip}"><button class="btn sm primary" data-conn="${d.id}" ${canConnect?'':'disabled'}><i data-lucide="zap"></i>连接</button></span>`;
       /* 参数入口：启用状态落在按钮角标上（判据与原先的标识一致：有取值且开关启用）。 */
       const paramsActive = oc && ovOn;
-      const paramsTip = paramsActive ? '已启用设备参数' : '';
-      const paramsBtn = `<button class="btn sm ghost${paramsActive?' params-on':''}" data-ov="${d.id}"${paramsTip?` data-tip="${paramsTip}"`:''}><i data-lucide="sliders-horizontal"></i>参数</button>`;
+      const paramsTip = paramsActive
+        ? '已启用设备参数，优先于全局参数'
+        : '各参数页设置的是全局参数；可在此为该设备单独设置参数，设备参数优先于全局参数';
+      const paramsBtn = `<button class="btn sm ghost${paramsActive?' params-on':''}" data-ov="${d.id}" data-tip="${paramsTip}"><i data-lucide="sliders-horizontal"></i>参数</button>`;
       /* 简洁密度只留参数图标并保留可访问名称与提示（与产品侧同款）；启用状态同样落在按钮角标上。 */
-      const paramsIconBtn = `<button class="btn sm ghost${paramsActive?' params-on':''}" data-ov="${d.id}" aria-label="参数" data-tip="${paramsActive?'已启用设备参数':'设置该设备的启动参数'}"><i data-lucide="sliders-horizontal"></i></button>`;
+      const paramsIconBtn = `<button class="btn sm ghost${paramsActive?' params-on':''}" data-ov="${d.id}" aria-label="参数" data-tip="${paramsTip}"><i data-lucide="sliders-horizontal"></i></button>`;
       /* 应用列表入口：排在连接 / 断开之后、参数之前。离线的无线设备可用（产品侧点击时先建链），
          离线的 USB 设备不可用；简洁密度只留图标并保留可访问名称。 */
       const appsDisabled = d.type==='usb' && d.status==='offline';

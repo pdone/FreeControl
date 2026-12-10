@@ -155,9 +155,36 @@ function splitHtml(s) {
 }
 
 function textNodes(markup) {
+  // 按「标签之间的正文」切分：正文里的字面 `>`（如「应用参数 > 设备参数」）属于文本，
+  // 不是标签边界，不能被当成分隔符（否则整句会被切成碎片）。
   const out = [];
-  // 末尾那段正文后面没有标签了（如 `<i …></i>已就绪 …`），所以还要认 `$` 收尾
-  for (const m of markup.matchAll(/(?:>|^)([^<>]+)(?=<|$)/g)) out.push(m[1]);
+  const n = markup.length;
+  let i = 0;
+  let textStart = 0;
+  while (i < n) {
+    if (markup[i] !== '<') {
+      i++;
+      continue;
+    }
+    if (i > textStart) out.push(markup.slice(textStart, i));
+    // 跳过整个标签：引号里的 `>` 可能出现在属性值中，不能提前收尾
+    let j = i + 1;
+    let quote = '';
+    while (j < n) {
+      const c = markup[j];
+      if (quote) {
+        if (c === quote) quote = '';
+      } else if (c === '"' || c === "'") {
+        quote = c;
+      } else if (c === '>') {
+        break;
+      }
+      j++;
+    }
+    i = j + 1;
+    textStart = i;
+  }
+  if (textStart < n) out.push(markup.slice(textStart));
   return out;
 }
 

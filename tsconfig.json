@@ -12,7 +12,9 @@
     "skipLibCheck": true,
     "esModuleInterop": true,
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "baseUrl": ".",
+    // 这份 tsconfig 只供 svelte-check / 编辑器做类型检查，真正的转译由 Vite+esbuild 完成。
+    // 开 noEmit 可防止误跑 `tsc -p tsconfig.json` 时把 .js 产物写回 src/。
+    "noEmit": true,
     "types": ["svelte", "vite/client"]
   },
   "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.svelte"]
