@@ -99,6 +99,7 @@ let config: AppConfig = {
   },
   update: { autoCheck: false, frequency: 'launch', lastCheckedAt: null },
   tray: { iconStyle: 'color', closeToTray: false },
+  access: { passwordHash: null, salt: null, lockAfter: 'never' },
   externalControl: { fuyuEnabled: false },
 };
 

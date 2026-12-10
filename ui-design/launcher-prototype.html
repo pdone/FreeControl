@@ -262,6 +262,10 @@
   .win-btn.close:hover { background: color-mix(in srgb, var(--danger) 55%, #000); color: #fff; }
   .win-btn.close:active { background: color-mix(in srgb, var(--danger) 42%, #000); }
   .win-btn svg { width: 16px; height: 16px; stroke-width: 1.7; flex: none; }
+  /* 临时演示：顶栏「立即锁定」入口（产品中仅在已设置访问密码时出现）。 */
+  .topbar-lock { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; padding: 0; border: none; border-radius: 8px; background: transparent; color: var(--text-dim); cursor: pointer; transition: background-color .16s, color .16s; }
+  .topbar-lock:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+  .topbar-lock svg { width: 16px; height: 16px; stroke-width: 1.7; flex: none; }
   .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 12px; border: 1px solid var(--border); color: var(--text-dim); background: var(--panel); }
   .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); }
   .pill.ok { color: var(--success); border-color: color-mix(in srgb, var(--success) 35%, transparent); }
@@ -976,6 +980,34 @@
   /* Modal */
   .overlay { position: fixed; inset: 0; background: var(--overlay-bg); backdrop-filter: blur(4px); display: none; place-items: center; z-index: 50; }
   .overlay.show { display: grid; }
+  /* 临时演示：访问密码锁定遮罩（取值与产品同款：blur 18px、压暗、z 90）。 */
+  .lock-overlay { position: fixed; inset: 0; z-index: 90; display: none; place-items: center; background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(18px) saturate(.85); }
+  .lock-overlay.show { display: grid; animation: lock-fade .16s ease both; }
+  @keyframes lock-fade { from { opacity: 0; } to { opacity: 1; } }
+  .lock-card { width: min(340px, calc(100vw - 48px)); display: flex; flex-direction: column; gap: 8px; padding: 24px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 16px; box-shadow: var(--shadow); }
+  .lock-icon { width: 44px; height: 44px; margin-bottom: 2px; display: grid; place-items: center; border-radius: 12px; background: var(--accent-soft); color: var(--accent-text); }
+  .lock-icon svg { width: 21px; height: 21px; }
+  .lock-card h2 { margin: 0; font-size: 16px; }
+  .lock-sub { margin: 0 0 6px; font-size: 12.5px; line-height: 1.55; color: var(--text-dim); }
+  .lock-input { width: 100%; box-sizing: border-box; padding: 9px 11px; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-family: inherit; font-size: 13px; outline: none; transition: border-color .12s; }
+  .lock-input:focus { border-color: var(--accent-hover); }
+  .lock-error { margin: 0; font-size: 12.5px; color: var(--danger); }
+  .lock-demo { margin: 0; font-size: 11px; color: var(--text-faint); }
+  .lock-submit { justify-content: center; margin-top: 4px; }
+  .lock-input-wrap { position: relative; width: 100%; }
+  .lock-input { padding-right: 34px; }
+  /* 访问控制卡片：整行宽，卡内左右两栏；与产品 SettingsPage 的 access-grid 同值。 */
+  .access-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+  .access-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .access-input-wrap { position: relative; flex: 1 1 180px; min-width: 0; }
+  .access-input { width: 100%; box-sizing: border-box; padding: 9px 34px 9px 11px; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-family: inherit; font-size: 13px; outline: none; transition: border-color .12s; }
+  .access-input:focus { border-color: var(--accent-hover); }
+  .access-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--text-faint); cursor: pointer; }
+  .access-eye:hover { color: var(--text); background: var(--accent-weak); }
+  .access-eye svg { width: 15px; height: 15px; }
+  /* 与产品一致：隐藏 WebView 自带的密码眼睛，避免和自绘眼睛重复。 */
+  .access-input::-ms-reveal, .access-input::-ms-clear,
+  .lock-input::-ms-reveal, .lock-input::-ms-clear { display: none; }
   .modal { width: 460px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 16px; padding: 26px; box-shadow: var(--shadow); }
   .modal-drag-head { display: block; }
   .modal .ico { width: 46px; height: 46px; border-radius: 12px; background: var(--accent-soft); display: grid; place-items: center; margin-bottom: 16px; }
@@ -1203,6 +1235,8 @@
       <div class="spacer"></div>
       <span class="pill clickable" id="devPill" data-tip="回到设备页"><span class="dot"></span>0 台设备</span>
       <span class="pill env ok clickable" id="envPill" data-tip="前往运行环境页"><span class="dot"></span>scrcpy 就绪</span>
+      <!-- 临时演示：点击立刻锁定（原型用遮罩演示）；产品中仅在已设置访问密码时出现。 -->
+      <button class="topbar-lock hidden" id="btnLock" type="button" data-tip="立即锁定" aria-label="立即锁定"><i data-lucide="lock"></i></button>
       <!-- 窗口控件：自左至右 最小化 / 最大化（向下还原）/ 关闭。
            原型里没有窗口可控，故只呈现外观 —— 最小化与关闭无动作，最大化键点击切一次图标
            （见脚本：便于核对「最大化」与「向下还原」两枚图形）；产品侧由窗口实际状态驱动。 -->
@@ -2054,6 +2088,51 @@
             </div>
           </div>
 
+          <!-- 访问控制（config ⑱ 既有页面新增卡片 + ㊸ 顶栏锁定入口与遮罩）：
+               卡片在「字体 + 外部控制」之后、日志卡片之前；密码只存在本页内存，用于演示
+               顶栏锁图标与锁定遮罩，刷新即失效。 -->
+          <div class="card col2" id="accessControlCard">
+            <h3>访问控制</h3>
+            <div class="access-grid">
+              <div class="field">
+                <span class="flabel">访问密码<span class="fhelp">
+                  <button class="fhelp-btn" type="button" aria-label="访问密码的说明"><i data-lucide="circle-help"></i></button>
+                  <span class="fhelp-panel"><span class="fhelp-title">访问密码</span><span class="fhelp-p">只用于限制本程序界面的操作，不停止投屏、不限制本地服务；密码以加盐哈希保存在配置文件中。</span><span class="fhelp-p">忘记密码时，删除配置文件即可清除（会同时重置其它设置）。</span><span class="fhelp-p">保存后输入框以掩码显示本次输入的密码，点击右侧眼睛可查看；要修改密码，直接输入新密码并保存。</span></span>
+                </span></span>
+                <div class="access-row">
+                  <div class="access-input-wrap">
+                    <input class="access-input" id="accessPassword" type="password" placeholder="输入新密码" autocomplete="new-password" />
+                    <button type="button" class="access-eye" id="accessEye" aria-label="显示密码" aria-pressed="false"><i data-lucide="eye"></i></button>
+                  </div>
+                  <button class="btn sm" type="button" id="accessSave" disabled>保存</button>
+                  <button class="btn sm ghost" type="button" id="accessClear" disabled>清除</button>
+                </div>
+                <div class="hint" id="accessStatus">未设置访问密码</div>
+              </div>
+              <div class="field">
+                <span class="flabel">锁定时机<span class="fhelp">
+                  <button class="fhelp-btn" type="button" aria-label="锁定时机的说明"><i data-lucide="circle-help"></i></button>
+                  <span class="fhelp-panel"><span class="fhelp-title">锁定时机</span><span class="fhelp-p">锁定后以模糊蒙版阻止操作，输入访问密码解除；时长按最后一次点击或按键起算，最小化与收进托盘期间照常计时。</span></span>
+                </span></span>
+                <div class="sel" id="lockAfter" data-k="lockAfter" data-v="never">
+                  <button class="sel-trigger" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="锁定时机"><span class="sel-text">从不锁定</span><i data-lucide="chevron-down"></i></button>
+                  <div class="sel-list hidden" role="listbox" aria-label="锁定时机">
+                    <button class="sel-opt" type="button" role="option" tabindex="-1" data-v="never" aria-selected="true">从不锁定</button>
+                    <button class="sel-opt" type="button" role="option" tabindex="-1" data-v="restart" aria-selected="false">重启后</button>
+                    <button class="sel-opt" type="button" role="option" tabindex="-1" data-v="tray" aria-selected="false">收进托盘后</button>
+                    <button class="sel-opt" type="button" role="option" tabindex="-1" data-v="1m" aria-selected="false">1 分钟</button>
+                    <button class="sel-opt" type="button" role="option" tabindex="-1" data-v="5m" aria-selected="false">5 分钟</button>
+                    <button class="sel-opt" type="button" role="option" tabindex="-1" data-v="15m" aria-selected="false">15 分钟</button>
+                    <button class="sel-opt" type="button" role="option" tabindex="-1" data-v="30m" aria-selected="false">30 分钟</button>
+                    <button class="sel-opt" type="button" role="option" tabindex="-1" data-v="1h" aria-selected="false">1 小时</button>
+                    <button class="sel-opt" type="button" role="option" tabindex="-1" data-v="4h" aria-selected="false">4 小时</button>
+                  </div>
+                </div>
+                <div class="hint" id="accessTimingHint">设置访问密码后生效</div>
+              </div>
+            </div>
+          </div>
+
           <!-- 日志内容自原「日志」页迁入（config.yaml ㉕ / ⑦）：「运行日志参数」与「日志文件」同排，
                会话输出占位独占整行放在页面底部（高度不定，不顶开上方设置）。卡片与判定一律不动。 -->
           <div class="card">
@@ -2388,6 +2467,7 @@
     "cpu": ["svg",{},[["rect",{"width":"16","height":"16","x":"4","y":"4","rx":"2"}],["rect",{"width":"6","height":"6","x":"9","y":"9","rx":"1"}],["path",{"d":"M15 2v2"}],["path",{"d":"M15 20v2"}],["path",{"d":"M2 15h2"}],["path",{"d":"M2 9h2"}],["path",{"d":"M20 15h2"}],["path",{"d":"M20 9h2"}],["path",{"d":"M9 2v2"}],["path",{"d":"M9 20v2"}]]],
     "disc": ["svg",{},[["circle",{"cx":"12","cy":"12","r":"10"}],["circle",{"cx":"12","cy":"12","r":"2"}]]],
     "download": ["svg",{},[["path",{"d":"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"}],["polyline",{"points":"7 10 12 15 17 10"}],["line",{"x1":"12","x2":"12","y1":"15","y2":"3"}]]],
+    "eye": ["svg",{},[["path",{"d":"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"}],["circle",{"cx":"12","cy":"12","r":"3"}]]],
     "file-code": ["svg",{},[["path",{"d":"M10 12.5 8 15l2 2.5"}],["path",{"d":"m14 12.5 2 2.5-2 2.5"}],["path",{"d":"M14 2v4a2 2 0 0 0 2 2h4"}],["path",{"d":"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"}]]],
     "folder": ["svg",{},[["path",{"d":"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"}]]],
     "folder-open": ["svg",{},[["path",{"d":"m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"}]]],
@@ -2400,6 +2480,7 @@
     "key-round": ["svg",{},[["path",{"d":"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"}],["circle",{"cx":"16.5","cy":"7.5","r":".5","fill":"currentColor"}]]],
     "layout-grid": ["svg",{},[["rect",{"width":"7","height":"7","x":"3","y":"3","rx":"1"}],["rect",{"width":"7","height":"7","x":"14","y":"3","rx":"1"}],["rect",{"width":"7","height":"7","x":"14","y":"14","rx":"1"}],["rect",{"width":"7","height":"7","x":"3","y":"14","rx":"1"}]]],
     "layout-list": ["svg",{},[["rect",{"width":"7","height":"7","x":"3","y":"3","rx":"1"}],["rect",{"width":"7","height":"7","x":"3","y":"14","rx":"1"}],["path",{"d":"M14 4h7"}],["path",{"d":"M14 9h7"}],["path",{"d":"M14 15h7"}],["path",{"d":"M14 20h7"}]]],
+    "lock": ["svg",{},[["rect",{"width":"18","height":"11","x":"3","y":"11","rx":"2","ry":"2"}],["path",{"d":"M7 11V7a5 5 0 0 1 10 0v4"}]]],
     "maximize-2": ["svg",{},[["polyline",{"points":"15 3 21 3 21 9"}],["polyline",{"points":"9 21 3 21 3 15"}],["line",{"x1":"21","x2":"14","y1":"3","y2":"10"}],["line",{"x1":"3","x2":"10","y1":"21","y2":"14"}]]],
     "minimize-2": ["svg",{},[["polyline",{"points":"4 14 10 14 10 20"}],["polyline",{"points":"20 10 14 10 14 4"}],["line",{"x1":"14","x2":"21","y1":"10","y2":"3"}],["line",{"x1":"3","x2":"10","y1":"21","y2":"14"}]]],
     "minus": ["svg",{},[["path",{"d":"M5 12h14"}]]],
@@ -2488,6 +2569,22 @@
 <!-- hover 提示层（config ㉓）：挂在文档顶层、以视口定位，故不受任何容器的滚动与裁剪影响
      —— 侧边栏收起态的导航项提示正需要这一点（`.sidebar` 的 overflow 会把它裁掉）。
      层叠高于界面顶部那条边线的 60，故「关于」弹窗打开时其控件的提示仍可见。 -->
+<!-- 临时演示：顶栏「立即锁定」的遮罩；原型没有密码，输入任意内容即可解锁。 -->
+<div class="lock-overlay" id="lockOverlay" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+  <form class="lock-card" id="lockForm">
+    <div class="lock-icon" aria-hidden="true"><i data-lucide="lock"></i></div>
+    <h2 id="lockTitle">已锁定</h2>
+    <p class="lock-sub">输入访问密码以继续</p>
+    <div class="lock-input-wrap">
+      <input class="lock-input" id="lockInput" type="password" placeholder="访问密码" autocomplete="current-password" />
+      <button type="button" class="access-eye" id="lockEye" aria-label="显示密码" aria-pressed="false"><i data-lucide="eye"></i></button>
+    </div>
+    <p class="lock-error" id="lockError" hidden>访问密码不正确</p>
+    <p class="lock-demo">原型演示：密码仅保存在本页</p>
+    <button class="btn primary lock-submit" type="submit">解锁</button>
+  </form>
+</div>
+
 <div class="tip-layer" id="tipLayer"></div>
 
 <!-- ================= 语言层（config ㉙） =================
@@ -3223,7 +3320,39 @@
   "紫水晶色": "Amethyst",
   "向日葵黄": "Sunflower",
   "胡萝卜橙": "Carrot",
-  "茜草红": "Madder red"
+  "茜草红": "Madder red",
+  "立即锁定": "Lock now",
+  "已锁定": "Locked",
+  "输入访问密码以继续": "Enter your access password to continue",
+  "访问密码": "Access password",
+  "访问密码不正确": "Incorrect access password",
+  "解锁": "Unlock",
+  "原型演示：密码仅保存在本页": "Prototype demo: the password is kept in this page only",
+  "访问控制": "Access control",
+  "访问密码的说明": "About the access password",
+  "只用于限制本程序界面的操作，不停止投屏、不限制本地服务；密码以加盐哈希保存在配置文件中。": "Only restricts this app’s interface: projection and the local service keep running. The password is stored as a salted hash in the config file.",
+  "忘记密码时，删除配置文件即可清除（会同时重置其它设置）。": "If you forget it, delete the config file to clear the password (other settings reset too).",
+  "保存后输入框以掩码显示本次输入的密码，点击右侧眼睛可查看；要修改密码，直接输入新密码并保存。": "After saving, the field keeps and masks the password you entered; use the eye button to reveal it. To change it, enter a new password and save.",
+  "输入新密码": "Enter a new password",
+  "显示密码": "Show password",
+  "隐藏密码": "Hide password",
+  "保存": "Save",
+  "清除": "Clear",
+  "已设置访问密码": "Access password is set",
+  "未设置访问密码": "No access password",
+  "锁定时机": "Lock after",
+  "锁定时机的说明": "About the lock timing",
+  "锁定后以模糊蒙版阻止操作，输入访问密码解除；时长按最后一次点击或按键起算，最小化与收进托盘期间照常计时。": "When locked, a blurred mask blocks interaction until the access password is entered. Durations count from the last click or key press and keep running while minimized or in the tray.",
+  "设置访问密码后生效": "Takes effect after an access password is set",
+  "从不锁定": "Never",
+  "重启后": "App restart",
+  "收进托盘后": "Sent to tray",
+  "1 分钟": "1 minute",
+  "5 分钟": "5 minutes",
+  "15 分钟": "15 minutes",
+  "30 分钟": "30 minutes",
+  "1 小时": "1 hour",
+  "4 小时": "4 hours"
 }
 </script>
 <script>
@@ -6537,6 +6666,109 @@
       ph.setAttribute('data-lucide', maxed ? 'copy' : 'square');
       btn.replaceChildren(ph);   // 丢掉旧 svg 再放占位符，createIcons 只处理这一处
       lucide.createIcons();
+    });
+  })();
+
+  /* ============ 访问控制（config ⑱ / ㊸）：卡片、顶栏锁图标与遮罩 ============
+     密码只存在本页内存（刷新即失效），用于演示「设置密码后出现锁图标、点击锁定、
+     输入同一密码解锁」的完整路径；不参与任何持久化或真实安全。 */
+  (function(){
+    const overlay = document.getElementById('lockOverlay');
+    const form = document.getElementById('lockForm');
+    const lockInput = document.getElementById('lockInput');
+    const lockError = document.getElementById('lockError');
+    const lockEye = document.getElementById('lockEye');
+    const btnLock = document.getElementById('btnLock');
+    const passwordInput = document.getElementById('accessPassword');
+    const accessEye = document.getElementById('accessEye');
+    const accessSave = document.getElementById('accessSave');
+    const accessClear = document.getElementById('accessClear');
+    const accessStatus = document.getElementById('accessStatus');
+    const timingHint = document.getElementById('accessTimingHint');
+    let savedPassword = '';
+    let showAccess = false;
+    let showLock = false;
+
+    function setEye(btn, show){
+      btn.setAttribute('aria-pressed', String(show));
+      btn.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+      const ph = document.createElement('i');
+      ph.setAttribute('data-lucide', show ? 'eye-off' : 'eye');
+      btn.replaceChildren(ph);
+      lucide.createIcons();
+    }
+
+    function toggleEye(input, btn, show){
+      const hadFocus = document.activeElement === input;
+      const start = input.selectionStart, end = input.selectionEnd;
+      input.type = show ? 'text' : 'password';
+      setEye(btn, show);
+      if (hadFocus){
+        input.focus();
+        if (start != null && end != null) input.setSelectionRange(start, end);
+        // createIcons 会重画按钮内的图标；在点击事件收尾后把焦点与光标还给输入框。
+        requestAnimationFrame(() => {
+          input.focus();
+          if (start != null && end != null) input.setSelectionRange(start, end);
+        });
+      }
+    }
+
+    function syncAccess(){
+      const has = savedPassword !== '';
+      accessSave.disabled = !passwordInput.value.trim();
+      accessClear.disabled = !has;
+      accessStatus.textContent = has ? '已设置访问密码' : '未设置访问密码';
+      timingHint.classList.toggle('hidden', has);
+      btnLock.classList.toggle('hidden', !has);
+    }
+
+    passwordInput.addEventListener('input', syncAccess);
+    accessEye.addEventListener('mousedown', e => e.preventDefault());
+    accessEye.addEventListener('click', () => {
+      showAccess = !showAccess;
+      toggleEye(passwordInput, accessEye, showAccess);
+    });
+    accessSave.addEventListener('click', () => {
+      if (!passwordInput.value.trim()) return;
+      savedPassword = passwordInput.value;
+      showAccess = false;
+      toggleEye(passwordInput, accessEye, false);
+      syncAccess();
+    });
+    accessClear.addEventListener('click', () => {
+      savedPassword = '';
+      passwordInput.value = '';
+      showAccess = false;
+      toggleEye(passwordInput, accessEye, false);
+      syncAccess();
+    });
+    syncAccess();
+
+    btnLock.addEventListener('click', () => {
+      overlay.classList.add('show');
+      lockError.hidden = true;
+      lockInput.value = '';
+      showLock = false;
+      lockInput.type = 'password';
+      setEye(lockEye, false);
+      requestAnimationFrame(() => lockInput.focus());
+    });
+    lockEye.addEventListener('mousedown', e => e.preventDefault());
+    lockEye.addEventListener('click', () => {
+      showLock = !showLock;
+      toggleEye(lockInput, lockEye, showLock);
+    });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!lockInput.value || lockInput.value !== savedPassword){
+        lockError.hidden = false;
+        lockInput.focus();
+        return;
+      }
+      overlay.classList.remove('show');
+      lockInput.value = '';
+      lockError.hidden = true;
     });
   })();
 

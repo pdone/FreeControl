@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     page,
+    config,
     deviceCounts,
     compat,
     envStatus,
@@ -9,8 +10,9 @@
     minimizeWindow,
     toggleWindowMaximize,
     closeWindow,
+    lockNow,
   } from '../lib/store';
-  import { AlertTriangle, Minus, Square, Copy, X } from 'lucide-svelte';
+  import { AlertTriangle, Lock, Minus, Square, Copy, X } from 'lucide-svelte';
   import { t, type MessageKey } from '../lib/i18n';
   import { tip } from '../lib/tooltip';
 
@@ -47,6 +49,10 @@
   $: envWarnTitle = envReady
     ? $t('topbar.envMismatchTip')
     : $t('topbar.envNotReadyTip');
+  // 「立即锁定」只在已设置访问密码时出现：没有密码就没有可解锁的入口。
+  $: accessEnabled = Boolean(
+    $config?.access?.passwordHash && $config?.access?.salt,
+  );
 
   // ── 两个指示的跳转（spec「顶部状态指示」/「版本兼容性指示」，design D7）──
   //
@@ -134,6 +140,18 @@
     >
       <AlertTriangle /> {envWarnText}
     </span>
+  {/if}
+  <!-- 立即锁定：位于状态指示与窗口三键之间；仅设置访问密码后出现，点击立刻显示遮罩。 -->
+  {#if accessEnabled}
+    <button
+      class="topbar-lock"
+      type="button"
+      use:tip={$t('topbar.lock')}
+      aria-label={$t('topbar.lock')}
+      on:click={lockNow}
+    >
+      <Lock />
+    </button>
   {/if}
   <!-- 三枚窗口控件：自左至右 最小化 / 最大化（向下还原）/ 关闭。
        `{#if}` 的判据是**窗口实际的装饰状态** —— 有系统标题栏（Linux）时整条不呈现，

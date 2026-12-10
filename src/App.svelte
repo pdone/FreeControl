@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { page, collapsed, aboutOpen, initApp, windowDecorated, windowMaximized } from './lib/store';
+  import { page, collapsed, aboutOpen, initApp, locked, windowDecorated, windowMaximized } from './lib/store';
   import { startAutoUpdateChecks } from './lib/updateAuto';
   import Sidebar from './components/Sidebar.svelte';
   import Topbar from './components/Topbar.svelte';
@@ -14,6 +14,7 @@
   import UnverifiedConfirm from './components/UnverifiedConfirm.svelte';
   import AboutDialog from './components/AboutDialog.svelte';
   import TooltipLayer from './components/TooltipLayer.svelte';
+  import AccessLockOverlay from './components/AccessLockOverlay.svelte';
 
   // 6 个纯参数页（一个 key 对应一个分组、由 `ParamPage` 铺满）。
   // 「更多」/「运行环境」/「设置」三页各自单独渲染：它们都跨组或承载非参数字段
@@ -37,7 +38,8 @@
   });
 </script>
 
-<div class="app" class:collapsed={$collapsed}>
+<!-- 锁定时整块应用内容进入 inert：点击与 Tab 焦点都进不到遮罩之后。 -->
+<div class="app" class:collapsed={$collapsed} inert={$locked}>
   <Sidebar />
   <main class="main" class:no-bar={!hasBar}>
     <Topbar />
@@ -70,17 +72,25 @@
   </main>
 </div>
 
-<!-- 首启缺失引导：模态层挂在 .app 之外（与原型一致），仅在运行环境未就绪时出现。 -->
-<EnvGuide />
-<!-- 「未经官方校验」的二次确认：首启引导与「运行环境」页都会用到，故挂在应用级。 -->
-<UnverifiedConfirm />
-<!-- 「关于」弹窗：不是页面（`about` 不在 paramPages / 也不是 section），与上面两个模态层同处。
-     `{#if}` 是它对关闭动画的必要条件 —— Svelte 会等过渡的 out 播完才卸载，节点因此不会瞬隐。 -->
-{#if $aboutOpen}
-  <AboutDialog />
-{/if}
+<!-- 锁定态下应用级弹窗与提示层同属应用内容，一并 inert；遮罩本身在这个容器之外。 -->
+<div class="app-layer" inert={$locked}>
+  <!-- 首启缺失引导：模态层挂在 .app 之外（与原型一致），仅在运行环境未就绪时出现。 -->
+  <EnvGuide />
+  <!-- 「未经官方校验」的二次确认：首启引导与「运行环境」页都会用到，故挂在应用级。 -->
+  <UnverifiedConfirm />
+  <!-- 「关于」弹窗：不是页面（`about` 不在 paramPages / 也不是 section），与上面两个模态层同处。
+       `{#if}` 是它对关闭动画的必要条件 —— Svelte 会等过渡的 out 播完才卸载，节点因此不会瞬隐。 -->
+  {#if $aboutOpen}
+    <AboutDialog />
+  {/if}
 
-<!-- hover 提示层（规格 `hover-tooltip`）：挂在应用级、以视口定位，故不受任何容器的滚动与裁剪
-     影响 —— 侧边栏收起态的导航项提示正需要这一点（`.sidebar` 的 `overflow` 会把它裁掉）。
-     层叠高于模态遮罩 `.overlay` 的 50，故「关于」弹窗打开时其控件的提示仍可见。 -->
-<TooltipLayer />
+  <!-- hover 提示层（规格 `hover-tooltip`）：挂在应用级、以视口定位，故不受任何容器的滚动与裁剪
+       影响 —— 侧边栏收起态的导航项提示正需要这一点（`.sidebar` 的 `overflow` 会把它裁掉）。
+       层叠高于模态遮罩 `.overlay` 的 50，故「关于」弹窗打开时其控件的提示仍可见。 -->
+  <TooltipLayer />
+</div>
+
+<!-- 访问密码锁定遮罩（spec `app-access-lock`）：挂在应用级，层叠高于提示层与所有弹窗遮罩。 -->
+{#if $locked}
+  <AccessLockOverlay />
+{/if}

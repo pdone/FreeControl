@@ -9,6 +9,7 @@
   // 字体与外部控制同排；日志内容由 `SettingsLogCards` 渲染：运行日志参数 / 日志文件同排在前，
   // 会话输出独占整行放在页面底部。界面语言是本次新增的第三个外观字段：改 `config.ui.language`，
   // 由 i18n 订阅立即应用。外部控制走独立 `config.externalControl`，服务状态由后端事件同步。
+  import { tick } from 'svelte';
   import {
     config,
     openUpdateDialog,
@@ -18,6 +19,9 @@
     setCloseToTray,
     setCodeFont,
     setFuyuEnabled,
+    clearAccessPassword,
+    saveAccessPassword,
+    setLockAfter,
     setThemeMode,
     setTrayIconStyle,
     setUiFont,
@@ -40,11 +44,14 @@
   import { segSlide } from '../lib/segSlide';
   import HelpTip from './HelpTip.svelte';
   import FontPicker from './FontPicker.svelte';
+  import LockAfterSelect from './LockAfterSelect.svelte';
   import SettingsLogCards from './SettingsLogCards.svelte';
-  import { Check, RefreshCw } from 'lucide-svelte';
+  import { Check, Eye, EyeOff, RefreshCw } from 'lucide-svelte';
   import { DEFAULT_LANGUAGE, t, type MessageKey } from '../lib/i18n';
   import type {
+    AccessPrefs,
     LanguagePref,
+    LockAfter,
     TrayIconStyle,
     UpdateFrequency,
     UpdatePrefs,
@@ -86,6 +93,24 @@
     lastCheckedAt: null,
   };
 
+  const LOCK_AFTER_OPTIONS: Array<{ value: LockAfter; labelKey: MessageKey }> = [
+    { value: 'never', labelKey: 'settings.access.lockAfter.never' },
+    { value: 'restart', labelKey: 'settings.access.lockAfter.restart' },
+    { value: 'tray', labelKey: 'settings.access.lockAfter.tray' },
+    { value: '1m', labelKey: 'settings.access.lockAfter.min1' },
+    { value: '5m', labelKey: 'settings.access.lockAfter.min5' },
+    { value: '15m', labelKey: 'settings.access.lockAfter.min15' },
+    { value: '30m', labelKey: 'settings.access.lockAfter.min30' },
+    { value: '1h', labelKey: 'settings.access.lockAfter.hour1' },
+    { value: '4h', labelKey: 'settings.access.lockAfter.hour4' },
+  ];
+
+  const DEFAULT_ACCESS: AccessPrefs = {
+    passwordHash: null,
+    salt: null,
+    lockAfter: 'never',
+  };
+
   $: language = $config?.ui?.language ?? DEFAULT_LANGUAGE;
   $: theme = ($config?.ui?.theme ?? DEFAULT_THEME) as ThemeMode;
   // 配置里的主题色已是合法 #rrggbb（后端归一化过）；这里再小写一次只为让「选中的预设」
@@ -104,6 +129,15 @@
   $: lastChecked = updatePrefs.lastCheckedAt
     ? formatTimestamp(updatePrefs.lastCheckedAt)
     : '';
+  // 访问密码：两项都在才算已设置；输入只在「保存」时写配置。
+  $: access = $config?.access ?? DEFAULT_ACCESS;
+  $: accessEnabled = Boolean(access.passwordHash && access.salt);
+  $: lockAfter = access.lockAfter ?? 'never';
+  let passwordInput = '';
+  let showPassword = false;
+  let savingPassword = false;
+  let accessError: unknown = null;
+  let passwordEl: HTMLInputElement | null = null;
   $: fuyuEnabled = $config?.externalControl?.fuyuEnabled ?? false;
   $: externalStatus = $localControlStatus;
   $: externalRunning = fuyuEnabled && externalStatus.status === 'running';
@@ -118,6 +152,61 @@
 
   function onFuyuToggle(e: Event): void {
     setFuyuEnabled((e.currentTarget as HTMLInputElement).checked);
+  }
+
+  /** 保存访问密码：输入去空白后为空不提交；写入配置时才生成盐与哈希。 */
+  async function savePassword(): Promise<void> {
+    if (savingPassword || !passwordInput.trim()) return;
+    savingPassword = true;
+    accessError = null;
+    try {
+      await saveAccessPassword(passwordInput);
+      // 保存后保留本次输入并以掩码呈现，眼睛可查看；要修改直接覆盖这段输入再保存。
+      showPassword = false;
+    } catch (e) {
+      accessError = e;
+    } finally {
+      savingPassword = false;
+    }
+  }
+
+  function onPasswordKeydown(e: KeyboardEvent): void {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      void savePassword();
+    }
+  }
+
+  function clearPassword(): void {
+    accessError = null;
+    passwordInput = '';
+    clearAccessPassword();
+  }
+
+  /** 显隐切换会改变输入框 `type`，故用单向绑定而不是 `bind:value`（Svelte 不允许动态 type 配双向绑定）。 */
+  function onPasswordInput(e: Event): void {
+    passwordInput = (e.currentTarget as HTMLInputElement).value;
+  }
+
+  /**
+   * 眼睛切换：切换 `type` 可能重置光标位置；记下选区，切回后把焦点与光标还给原处。
+   * 入口在 mousedown 阶段阻止默认行为（模板里），指针点击不会把焦点从输入框抢走。
+   */
+  async function togglePasswordVisible(): Promise<void> {
+    const el = passwordEl;
+    const hadFocus = document.activeElement === el;
+    const start = el?.selectionStart ?? null;
+    const end = el?.selectionEnd ?? null;
+    showPassword = !showPassword;
+    await tick();
+    if (hadFocus && el) {
+      el.focus();
+      if (start !== null && end !== null) el.setSelectionRange(start, end);
+    }
+  }
+
+  function onTimingChange(e: CustomEvent<LockAfter>): void {
+    setLockAfter(e.detail);
   }
 
   async function openApiDocs(): Promise<void> {
@@ -442,6 +531,99 @@
       {#if fuyuOpenErr}
         <div class="hint dl-error">{errorTextOf(fuyuOpenErr, $t)}</div>
       {/if}
+    </div>
+  </div>
+
+  <div class="card col2">
+    <h3>{$t('settings.access.title')}</h3>
+    <div class="access-grid">
+      <div class="field">
+        <span class="flabel"
+          >{$t('settings.access.password.label')}<HelpTip
+            title={$t('settings.access.password.helpTitle')}
+            label={$t('settings.access.password.helpLabel')}
+          >
+            <span class="fhelp-p">{$t('settings.access.password.help1')}</span>
+            <span class="fhelp-p">{$t('settings.access.password.help2')}</span>
+            <span class="fhelp-p">{$t('settings.access.password.help3')}</span>
+          </HelpTip></span
+        >
+        <div class="access-row">
+          <div class="access-input-wrap">
+            <input
+              class="access-input"
+              type={showPassword ? 'text' : 'password'}
+              value={passwordInput}
+              bind:this={passwordEl}
+              on:input={onPasswordInput}
+              placeholder={$t('settings.access.password.placeholder')}
+              autocomplete="new-password"
+              spellcheck="false"
+              aria-label={$t('settings.access.password.label')}
+              on:keydown={onPasswordKeydown}
+            />
+            <button
+              type="button"
+              class="access-eye"
+              aria-label={showPassword
+                ? $t('settings.access.password.hide')
+                : $t('settings.access.password.show')}
+              aria-pressed={showPassword}
+              on:mousedown|preventDefault
+              on:click={() => void togglePasswordVisible()}
+            >
+              {#if showPassword}<EyeOff />{:else}<Eye />{/if}
+            </button>
+          </div>
+          <button
+            class="btn sm"
+            type="button"
+            disabled={savingPassword || !passwordInput.trim()}
+            on:click={() => void savePassword()}
+          >
+            {$t('settings.access.save')}
+          </button>
+          <button
+            class="btn sm ghost"
+            type="button"
+            disabled={!accessEnabled}
+            on:click={clearPassword}
+          >
+            {$t('settings.access.clear')}
+          </button>
+        </div>
+        <div class="hint">
+          {accessEnabled
+            ? $t('settings.access.password.set')
+            : $t('settings.access.password.unset')}
+        </div>
+        {#if accessError}
+          <div class="hint dl-error">{errorTextOf(accessError, $t)}</div>
+        {/if}
+      </div>
+
+      <div class="field">
+        <span class="flabel"
+          >{$t('settings.access.timing.label')}<HelpTip
+            title={$t('settings.access.timing.helpTitle')}
+            label={$t('settings.access.timing.helpLabel')}
+          >
+            <span class="fhelp-p">{$t('settings.access.timing.help')}</span>
+          </HelpTip></span
+        >
+        <LockAfterSelect
+          value={lockAfter}
+          options={LOCK_AFTER_OPTIONS.map((option) => ({
+            value: option.value,
+            label: $t(option.labelKey),
+          }))}
+          label={$t('settings.access.timing.label')}
+          on:change={onTimingChange}
+        />
+        {#if !accessEnabled}
+          <div class="hint">{$t('settings.access.timing.inactive')}</div>
+        {/if}
+      </div>
     </div>
   </div>
 

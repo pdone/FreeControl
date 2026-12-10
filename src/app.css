@@ -537,6 +537,33 @@ textarea,
   stroke-width: 1.7;
   flex: none;
 }
+/* 顶栏「立即锁定」：32px 方形按钮，位于状态指示与窗口三键之间；
+   只在设置访问密码后出现（见 Topbar.svelte）。悬停与窗口键同一套中性叠加。 */
+.topbar-lock {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background-color 0.16s, color 0.16s;
+}
+.topbar-lock:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+}
+.topbar-lock svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.7;
+  flex: none;
+}
 .pill {
   display: inline-flex;
   align-items: center;
@@ -899,6 +926,10 @@ textarea,
   display: flex;
   align-items: center;
   justify-content: center;
+  /* 文字行盒按字体度量取整后，可见文字中心比行盒中心高约 0.5px（默认 UI 字体实测
+     `.flabel` 偏 0.38px、`.t-label` 偏 0.75px）。图标整体上移半像素，与字段名的可见中心
+     对齐；不改行高，避免影响标签行高与字段间距。 */
+  transform: translateY(-0.5px);
   transition: color 0.16s;
 }
 .fhelp-btn:hover {
@@ -4216,5 +4247,178 @@ button.ext-link:hover {
 @media (prefers-reduced-motion: reduce) {
   .dp-modal {
     transition-duration: 0.01ms;
+  }
+}
+
+/* ============================================================================
+   访问密码与锁定（spec `app-access-lock`）
+   - 遮罩层叠取 90：高于提示层（70）、参数 / 应用列表弹窗（60 / 高值）与模态遮罩（50），
+     锁定时任何应用级浮层都盖在它下面。
+   - 只模糊应用内容，不铺满整块不透明色：锁定态仍能辨认「这是 FreeControl」。
+   ========================================================================== */
+.lock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  backdrop-filter: blur(18px) saturate(0.85);
+  animation: lock-fade 160ms ease-out;
+}
+@keyframes lock-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.lock-card {
+  width: min(340px, calc(100vw - 48px));
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  padding: 24px 24px 22px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* 图标 + 标题整行都是拖动热区（含图标左右空白）；列间距沿用卡片原来的 8px，
+   图标自身的 2px 下边距保留，使图标到标题的视觉距离与加拖动区之前一致。 */
+.lock-drag-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lock-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  display: grid;
+  place-items: center;
+  color: var(--accent-text);
+  margin-bottom: 2px;
+}
+.lock-icon svg {
+  width: 21px;
+  height: 21px;
+}
+.lock-card h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.lock-sub {
+  margin: 0 0 6px;
+  color: var(--text-dim);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+/* 锁定输入框与眼睛同处一个定位盒；右侧留出眼睛的位置。 */
+.lock-input-wrap {
+  position: relative;
+  width: 100%;
+}
+.lock-input {
+  width: 100%;
+  box-sizing: border-box;
+  /* 右侧留出眼睛按钮的宽度（与「访问密码」字段同一手法）。 */
+  padding: 9px 34px 9px 11px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.12s;
+}
+.lock-input:focus {
+  border-color: var(--accent-hover);
+}
+.lock-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12.5px;
+}
+.lock-submit {
+  justify-content: center;
+  margin-top: 4px;
+}
+
+/* 「访问密码」卡片：整行宽，卡内左右两栏；窄窗口退单列。 */
+.access-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+@media (max-width: 760px) {
+  .access-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.access-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.access-input-wrap {
+  position: relative;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.access-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 34px 9px 11px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.12s;
+}
+.access-input:focus {
+  border-color: var(--accent-hover);
+}
+.access-eye {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.access-eye:hover {
+  color: var(--text);
+  background: var(--accent-weak);
+}
+.access-eye svg {
+  width: 15px;
+  height: 15px;
+}
+/* WebView2（Chromium / Edge）会给 type=password 的输入框自带一颗密码眼睛；
+   与自绘眼睛并存时会出现两颗图标，且点原生那颗会把光标带偏。两处密码框统一隐藏原生控件。 */
+.access-input::-ms-reveal,
+.access-input::-ms-clear,
+.lock-input::-ms-reveal,
+.lock-input::-ms-clear {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lock-overlay {
+    animation: none;
   }
 }

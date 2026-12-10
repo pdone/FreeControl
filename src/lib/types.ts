@@ -362,6 +362,33 @@ export interface TrayPrefs {
   closeToTray: boolean;
 }
 
+/**
+ * 锁定时机（`access.lockAfter`）：从不锁定 / 重启后 / 收进托盘后 / 无操作时长档。
+ *
+ * 取值是前后端契约：未知值由前端归一化回 `never`，后端加载时同样回退。
+ */
+export type LockAfter =
+  | 'never'
+  | 'restart'
+  | 'tray'
+  | '1m'
+  | '5m'
+  | '15m'
+  | '30m'
+  | '1h'
+  | '4h';
+
+/**
+ * 访问密码偏好（后端 `config::Access`）。
+ *
+ * 密码只以加盐哈希保存：两项缺一即视为未设置；`lockAfter` 在未设置密码时只存储、不触发锁定。
+ */
+export interface AccessPrefs {
+  passwordHash: string | null;
+  salt: string | null;
+  lockAfter: LockAfter;
+}
+
 export interface ExternalControlPrefs {
   fuyuEnabled: boolean;
   /** 上次成功监听的端口；由后端维护，前端只读回传。 */
@@ -397,6 +424,8 @@ export interface AppConfig {
   ui: UiPrefs;
   update: UpdatePrefs;
   tray: TrayPrefs;
+  /** 访问密码与锁定时机；缺省表示未设置密码 + 从不锁定。 */
+  access: AccessPrefs;
   externalControl: ExternalControlPrefs;
   /**
    * 主窗口上次退出时的普通几何（物理像素）；后端拥有并维护，前端只读回显，

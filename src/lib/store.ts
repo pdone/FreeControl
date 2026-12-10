@@ -87,7 +87,18 @@ import {
   EVENT_SESSION_CHANGED,
   EVENT_TRAY_QUIT,
 } from './api';
+import {
+  DEFAULT_LOCK_AFTER,
+  createPasswordRecord,
+  idleThresholdMs,
+  isAccessEnabled,
+  shouldLockOnIdle,
+  shouldLockOnStart,
+  shouldLockOnTrayHide,
+  verifyPassword,
+} from './accessLock';
 import type {
+  AccessPrefs,
   AppConfig,
   AppEntry,
   AppOpenMode,
@@ -107,6 +118,7 @@ import type {
   EnvStatus,
   ExternalControlPrefs,
   LocalControlRuntimeStatus,
+  LockAfter,
   OpenAppResult,
   OverrideEntry,
   ProxyList,
@@ -347,6 +359,186 @@ export function setCloseToTray(closeToTray: boolean): void {
     c ? { ...c, tray: { ...trayOf(c), closeToTray } } : c,
   );
   scheduleSave();
+}
+
+// ── 访问密码与锁定（add-access-lock）────────────────────────
+//
+// 锁定只限制本程序界面：投屏会话与本地服务不受影响；密码只以加盐哈希随配置保存。
+// 启动首帧锁定用 localStorage 的布尔缓存（不存密码），配置到达后按配置校正。
+// 无操作时长按挂钟差值判定，隐藏期间定时器若被节流，回到前台时补判。
+
+const DEFAULT_ACCESS: AccessPrefs = {
+  passwordHash: null,
+  salt: null,
+  lockAfter: DEFAULT_LOCK_AFTER,
+};
+
+const LOCK_ON_START_CACHE_KEY = 'freecontrol-access-lock-on-start';
+
+function accessOf(c: AppConfig | null): AccessPrefs {
+  return c?.access ?? DEFAULT_ACCESS;
+}
+
+function readLockOnStartCache(): boolean {
+  try {
+    return localStorage.getItem(LOCK_ON_START_CACHE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeLockOnStartCache(lock: boolean): void {
+  try {
+    if (lock) localStorage.setItem(LOCK_ON_START_CACHE_KEY, '1');
+    else localStorage.removeItem(LOCK_ON_START_CACHE_KEY);
+  } catch {
+    // 存储不可用只是下次启动少一次首帧遮罩，不影响配置里的真实判定。
+  }
+}
+
+/** 主窗口是否处于锁定态。启动时先按缓存给出初值，配置到达后校正。 */
+export const locked = writable<boolean>(readLockOnStartCache());
+
+let lastActivity = Date.now();
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+let accessLockInitialized = false;
+
+function clearIdleTimer(): void {
+  if (idleTimer !== null) {
+    clearTimeout(idleTimer);
+    idleTimer = null;
+  }
+}
+
+function armIdleTimer(): void {
+  clearIdleTimer();
+  if (get(locked)) return;
+  const access = accessOf(get(config));
+  const threshold = idleThresholdMs(access.lockAfter);
+  if (!isAccessEnabled(access) || threshold === null) return;
+  const remaining = threshold - (Date.now() - lastActivity);
+  if (remaining <= 0) {
+    locked.set(true);
+    return;
+  }
+  idleTimer = setTimeout(() => {
+    idleTimer = null;
+    if (get(locked)) return;
+    if (shouldLockOnIdle(accessOf(get(config)), Date.now() - lastActivity)) {
+      locked.set(true);
+    } else {
+      armIdleTimer();
+    }
+  }, remaining + 20);
+}
+
+function markActivity(): void {
+  lastActivity = Date.now();
+  armIdleTimer();
+}
+
+function maybeLockForIdle(): void {
+  if (!get(locked) && shouldLockOnIdle(accessOf(get(config)), Date.now() - lastActivity)) {
+    locked.set(true);
+  }
+}
+
+/** 保存密码 / 改时机后刷新启动缓存并重置计时（不改变当前锁定态）。 */
+function refreshAccessRuntime(): void {
+  writeLockOnStartCache(shouldLockOnStart(accessOf(get(config))));
+  lastActivity = Date.now();
+  armIdleTimer();
+}
+
+/** 保存访问密码：生成盐与哈希后才写入配置并落盘（输入过程中不写）。 */
+export async function saveAccessPassword(password: string): Promise<void> {
+  const record = await createPasswordRecord(password);
+  config.update((c) =>
+    c ? { ...c, access: { ...accessOf(c), ...record } } : c,
+  );
+  refreshAccessRuntime();
+  scheduleSave();
+}
+
+/** 清除访问密码：立即解除锁定态，并清掉启动锁定缓存。 */
+export function clearAccessPassword(): void {
+  config.update((c) =>
+    c
+      ? {
+          ...c,
+          access: { ...accessOf(c), passwordHash: null, salt: null },
+        }
+      : c,
+  );
+  locked.set(false);
+  refreshAccessRuntime();
+  scheduleSave();
+}
+
+/** 锁定时机（设置页）：改配置 → 下次触发按新时机 → 去抖落盘。 */
+export function setLockAfter(lockAfter: LockAfter): void {
+  config.update((c) =>
+    c ? { ...c, access: { ...accessOf(c), lockAfter } } : c,
+  );
+  refreshAccessRuntime();
+  scheduleSave();
+}
+
+/** 解锁：密码正确后解除遮罩并重置计时；配置未就绪或未启用时不解锁。 */
+export async function unlockWithPassword(password: string): Promise<boolean> {
+  const current = get(config);
+  if (!current) return false;
+  const access = accessOf(current);
+  if (!isAccessEnabled(access) || !access.passwordHash || !access.salt) {
+    return false;
+  }
+  const ok = await verifyPassword(password, access.salt, access.passwordHash);
+  if (ok) {
+    locked.set(false);
+    lastActivity = Date.now();
+    armIdleTimer();
+  }
+  return ok;
+}
+
+/** 顶栏「立即锁定」：不等待任何时机，立刻锁定并清掉在途计时器。 */
+export function lockNow(): void {
+  clearIdleTimer();
+  locked.set(true);
+}
+
+/** 收进托盘前调用：仅「收进托盘后」一档立即置锁。 */
+function lockForTrayHide(): void {
+  if (shouldLockOnTrayHide(accessOf(get(config)))) locked.set(true);
+}
+
+/**
+ * 启动后初始化锁定运行时（配置到达时调用一次）：
+ * 按配置校正缓存给出的初始锁定态，挂交互监听，并按当前时机布好计时器。
+ */
+export function initAccessLock(): void {
+  const access = accessOf(get(config));
+  const bootLocked = shouldLockOnStart(access);
+  locked.set(bootLocked);
+  writeLockOnStartCache(bootLocked);
+  lastActivity = Date.now();
+  if (accessLockInitialized) {
+    armIdleTimer();
+    return;
+  }
+  accessLockInitialized = true;
+  const onActivity = (): void => markActivity();
+  document.addEventListener('pointerdown', onActivity, { capture: true, passive: true });
+  document.addEventListener('keydown', onActivity, { capture: true, passive: true });
+  document.addEventListener('wheel', onActivity, { capture: true, passive: true });
+  // 隐藏 / 最小化期间定时器若被节流：回到前台时用挂钟差值补判。
+  window.addEventListener('focus', () => maybeLockForIdle());
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) maybeLockForIdle();
+  });
+  // 配置变化后重排计时器；这里不改变锁定态，避免保存密码或改时机时当场锁屏。
+  config.subscribe(() => armIdleTimer());
+  armIdleTimer();
 }
 
 // ── 字体候选列表（设置页两个字段共用）────────────────────────
@@ -1621,6 +1813,8 @@ async function registerFlushOnClose(): Promise<void> {
       });
       if (action === 'hide') {
         try {
+          // 「收进托盘后」锁定：先置锁再隐藏，再次呈现时直接是遮罩。
+          lockForTrayHide();
           await setTrayHidden(true);
           await win.hide();
           console.info('主窗口已收进托盘，投屏会话继续运行');
@@ -1800,9 +1994,12 @@ export async function initApp(): Promise<void> {
       },
       update: DEFAULT_UPDATE,
       tray: DEFAULT_TRAY,
+      access: DEFAULT_ACCESS,
       externalControl: DEFAULT_EXTERNAL_CONTROL,
     });
   }
+  // 锁定运行时在配置（或兜底快照）就位后初始化一次：校正启动锁定态并布好无操作计时。
+  initAccessLock();
   try {
     // 先订阅再取快照：后端只在状态**变化**时推送，若只订阅不取快照，
     // 首次推送早于本次订阅（启动竞态）就会让界面一直停在「检测中」。

@@ -22,5 +22,9 @@ export default defineConfig({
   optimizeDeps: { entries: ['index.html', 'test-harness.html'] },
   build: {
     target: 'esnext',
+    // Tauri 从本地 tauri:// 读取资源，没有网络传输，500 kB 这个 Web 场景的默认阈值对桌面端
+    // 没有参考意义：当前单 chunk ≈ 587 kB（gzip 168 kB），且内容（Svelte 运行时、按需 lucide
+    // 图标、i18n、scrcpy 参数表）几乎全是首屏必需。拆包只会增加本地请求次数，收益为负。
+    chunkSizeWarningLimit: 800,
   },
 });

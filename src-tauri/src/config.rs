@@ -2,7 +2,8 @@
 //!
 //! 单一配置文件 `%APPDATA%/FreeControl2/config.json`，含 `schemaVersion` 字段。
 //! 内容：设备列表（别名 ⇄ 连接标识）、默认参数、设备覆盖及其启用/禁用开关、前端数据迁移标记、
-//! 下载通道偏好、日志保留策略、外观偏好（主题模式 / 主题色）与更新检查偏好（自动检查 / 频率 / 上次检查时间）。
+//! 下载通道偏好、日志保留策略、外观偏好（主题模式 / 主题色）、更新检查偏好
+//! （自动检查 / 频率 / 上次检查时间）与访问密码偏好（加盐哈希 / 锁定时机）。
 //!
 //! ## 初始化（tasks 5.1）
 //! 文件不存在时按默认值初始化并立即落盘一次；`schemaVersion` 由此写入（老文件缺失时补默认值）。
@@ -688,6 +689,116 @@ impl TrayPrefs {
     }
 }
 
+/// 锁定时机取值（自描述字符串）。
+pub const LOCK_AFTER_NEVER: &str = "never";
+pub const LOCK_AFTER_RESTART: &str = "restart";
+pub const LOCK_AFTER_TRAY: &str = "tray";
+pub const LOCK_AFTER_MINUTE_1: &str = "1m";
+pub const LOCK_AFTER_MINUTE_5: &str = "5m";
+pub const LOCK_AFTER_MINUTE_15: &str = "15m";
+pub const LOCK_AFTER_MINUTE_30: &str = "30m";
+pub const LOCK_AFTER_HOUR_1: &str = "1h";
+pub const LOCK_AFTER_HOUR_4: &str = "4h";
+
+/// 出厂默认锁定时机：从不锁定（密码只存储、不触发遮罩）。
+pub const DEFAULT_LOCK_AFTER: &str = LOCK_AFTER_NEVER;
+
+/// 访问密码（`access` 段）：加盐哈希与锁定时机。
+///
+/// 密码本体归前端所有：这里只存 `sha256(salt + 密码)` 的十六进制与随机盐，
+/// 明文不落盘；两项缺一即视为未设置访问密码，避免半条记录留下一个永远验不过的密码。
+/// 字段采用宽容读取 —— 手工把其中一项写成数字 / 数组时按未设置处理，不让整份配置读不出来。
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Access {
+    pub password_hash: Option<String>,
+    pub salt: Option<String>,
+    /// "never" | "restart" | "tray" | "1m" | "5m" | "15m" | "30m" | "1h" | "4h"
+    pub lock_after: String,
+}
+
+fn default_lock_after() -> String {
+    DEFAULT_LOCK_AFTER.to_string()
+}
+
+impl Default for Access {
+    fn default() -> Self {
+        Access {
+            password_hash: None,
+            salt: None,
+            lock_after: default_lock_after(),
+        }
+    }
+}
+
+impl Access {
+    /// 加载 / 合并前归一化：未知时机退 `never`；哈希与盐去空白并统一小写；
+    /// 两项缺一即整对清空（等价于未设置密码）。
+    pub fn normalize(&mut self) {
+        if !matches!(
+            self.lock_after.as_str(),
+            LOCK_AFTER_NEVER
+                | LOCK_AFTER_RESTART
+                | LOCK_AFTER_TRAY
+                | LOCK_AFTER_MINUTE_1
+                | LOCK_AFTER_MINUTE_5
+                | LOCK_AFTER_MINUTE_15
+                | LOCK_AFTER_MINUTE_30
+                | LOCK_AFTER_HOUR_1
+                | LOCK_AFTER_HOUR_4
+        ) {
+            self.lock_after = default_lock_after();
+        }
+        self.password_hash = normalize_access_secret(std::mem::take(&mut self.password_hash));
+        self.salt = normalize_access_secret(std::mem::take(&mut self.salt));
+        if !self.enabled() {
+            self.password_hash = None;
+            self.salt = None;
+        }
+    }
+
+    /// 是否已设置访问密码（哈希与盐都在）。
+    pub fn enabled(&self) -> bool {
+        self.password_hash.is_some() && self.salt.is_some()
+    }
+}
+
+fn normalize_access_secret(raw: Option<String>) -> Option<String> {
+    let value = raw?.trim().to_ascii_lowercase();
+    if value.is_empty() || value.chars().any(char::is_control) {
+        None
+    } else {
+        Some(value)
+    }
+}
+
+/// `access` 整段的宽容读取：节点不是对象、单项不是字符串都按默认值处理。
+fn deserialize_access<'de, D>(deserializer: D) -> Result<Access, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = serde_json::Value::deserialize(deserializer)?;
+    Ok(access_from_value(raw))
+}
+
+fn access_from_value(raw: serde_json::Value) -> Access {
+    let mut out = Access::default();
+    let serde_json::Value::Object(map) = raw else {
+        return out;
+    };
+    if let Some(serde_json::Value::String(value)) = map.get("passwordHash") {
+        out.password_hash = Some(value.clone());
+    }
+    if let Some(serde_json::Value::String(value)) = map.get("salt") {
+        out.salt = Some(value.clone());
+    }
+    if let Some(serde_json::Value::String(value)) = map.get("lockAfter") {
+        out.lock_after = value.clone();
+    }
+    out.normalize();
+    out
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ExternalControl {
@@ -822,6 +933,9 @@ pub struct AppConfig {
     /// 托盘偏好。缺字段时取出厂默认；本次只有 Windows 使用，但配置形状保持平台无关。
     #[serde(default)]
     pub tray: TrayPrefs,
+    /// 访问密码与锁定时机。缺字段或结构不合法时按未设置密码 + 从不锁定处理。
+    #[serde(default, deserialize_with = "deserialize_access")]
+    pub access: Access,
     /// 外部控制偏好。缺字段或非法值时默认关闭。
     #[serde(default)]
     pub external_control: ExternalControl,
@@ -854,6 +968,7 @@ impl AppConfig {
             ui: Ui::default(),
             update: Update::default(),
             tray: TrayPrefs::default(),
+            access: Access::default(),
             external_control: ExternalControl::default(),
             window: None,
         }
@@ -1059,6 +1174,8 @@ pub fn load_config_from(path: &Path) -> Result<AppConfig, String> {
     cfg.update.normalize();
     // 托盘偏好归一化：未知图标样式退彩色；关闭偏好已在反序列化时按 false 兜底。
     cfg.tray.normalize();
+    // 访问密码归一化：未知时机退从不；哈希与盐缺一即整对清空。
+    cfg.access.normalize();
     // 设备排序偏好归一化：旧配置没有该段时按手动 + 登记顺序补齐。
     cfg.device_list.normalize(&cfg.devices);
     // 应用参数归一化：坏条目与空条目按「未设置」处理。
@@ -1254,6 +1371,9 @@ fn merge_frontend_config(latest: &AppConfig, mut incoming: AppConfig) -> AppConf
     // 前端写入的托盘偏好照常合并；落盘前再归一化一次，防止手工调用命令写入未知样式。
     incoming.tray.normalize();
     merged.tray = incoming.tray;
+    // 访问密码由前端拥有：整段取前端副本，落盘前再归一化一次。
+    incoming.access.normalize();
+    merged.access = incoming.access;
     let last_port = merged.external_control.last_port;
     merged.external_control = incoming.external_control;
     merged.external_control.last_port = last_port;
@@ -1767,6 +1887,129 @@ mod tests {
         assert!(raw.contains("\"update\""));
         assert!(raw.contains("\"autoCheck\""));
         assert!(raw.contains("\"lastCheckedAt\""));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // ── 访问密码（add-access-lock tasks 1.2）────────────────────
+
+    #[test]
+    fn access_defaults_when_field_absent() {
+        let dir = unique_temp_dir("access-default");
+        fs::create_dir_all(&dir).unwrap();
+        let path = config_path_in(&dir);
+        // 老配置（无 access 段）：按未设置密码 + 从不锁定处理，其余字段照常读出。
+        fs::write(
+            &path,
+            br#"{"devices":[],"defaults":null,"overrides":{},"channels":{"proxies":[]}}"#,
+        )
+        .unwrap();
+
+        let cfg = load_config_from(&path).unwrap();
+
+        assert!(!cfg.access.enabled());
+        assert_eq!(cfg.access.password_hash, None);
+        assert_eq!(cfg.access.salt, None);
+        assert_eq!(cfg.access.lock_after, LOCK_AFTER_NEVER);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn access_unknown_lock_after_falls_back_to_never() {
+        let dir = unique_temp_dir("access-bad-mode");
+        fs::create_dir_all(&dir).unwrap();
+        let path = config_path_in(&dir);
+        fs::write(
+            &path,
+            br#"{"devices":[],"defaults":null,"overrides":{},"channels":{"proxies":[]},"access":{"passwordHash":"aa","salt":"bb","lockAfter":"yearly"}}"#,
+        )
+        .unwrap();
+
+        let cfg = load_config_from(&path).unwrap();
+
+        assert!(cfg.access.enabled());
+        assert_eq!(cfg.access.lock_after, LOCK_AFTER_NEVER);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn access_malformed_fields_read_as_disabled() {
+        let disabled_cases: [&[u8]; 3] = [
+            // 整段不是对象。
+            br#"{"devices":[],"defaults":null,"overrides":{},"channels":{"proxies":[]},"access":[]}"#,
+            br#"{"devices":[],"defaults":null,"overrides":{},"channels":{"proxies":[]},"access":"on"}"#,
+            // 单项不是字符串。
+            br#"{"devices":[],"defaults":null,"overrides":{},"channels":{"proxies":[]},"access":{"passwordHash":123,"salt":["s"]}}"#,
+        ];
+        for raw in disabled_cases {
+            let dir = unique_temp_dir("access-bad");
+            fs::create_dir_all(&dir).unwrap();
+            let path = config_path_in(&dir);
+            fs::write(&path, raw).unwrap();
+
+            let cfg = load_config_from(&path).unwrap();
+
+            assert!(!cfg.access.enabled(), "坏结构按未设置访问密码处理");
+            assert_eq!(cfg.access.lock_after, LOCK_AFTER_NEVER);
+            let _ = fs::remove_dir_all(&dir);
+        }
+
+        // 时机不是字符串：密码本身有效时保持启用，只有时机退从不。
+        let dir = unique_temp_dir("access-bad-mode-type");
+        fs::create_dir_all(&dir).unwrap();
+        let path = config_path_in(&dir);
+        fs::write(
+            &path,
+            br#"{"devices":[],"defaults":null,"overrides":{},"channels":{"proxies":[]},"access":{"passwordHash":"h","salt":"s","lockAfter":42}}"#,
+        )
+        .unwrap();
+        let cfg = load_config_from(&path).unwrap();
+        assert!(cfg.access.enabled(), "密码有效时不因时机类型不对而清除");
+        assert_eq!(cfg.access.lock_after, LOCK_AFTER_NEVER);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn access_hash_without_salt_is_disabled_but_keeps_timing() {
+        let dir = unique_temp_dir("access-half");
+        fs::create_dir_all(&dir).unwrap();
+        let path = config_path_in(&dir);
+        fs::write(
+            &path,
+            br#"{"devices":[],"defaults":null,"overrides":{},"channels":{"proxies":[]},"access":{"passwordHash":"h","lockAfter":"tray"}}"#,
+        )
+        .unwrap();
+
+        let cfg = load_config_from(&path).unwrap();
+
+        assert!(!cfg.access.enabled(), "哈希缺盐等同未设置密码");
+        assert_eq!(cfg.access.password_hash, None);
+        assert_eq!(cfg.access.salt, None);
+        assert_eq!(cfg.access.lock_after, LOCK_AFTER_TRAY, "时机仍可独立保存");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn access_round_trips_and_normalizes_to_lowercase() {
+        let dir = unique_temp_dir("access-round");
+        let path = config_path_in(&dir);
+        let mut cfg = load_config_from(&path).unwrap();
+        cfg.access = Access {
+            password_hash: Some("ABCDEF".to_string()),
+            salt: Some("0011".to_string()),
+            lock_after: LOCK_AFTER_HOUR_4.to_string(),
+        };
+        save_config_to(&path, &cfg).unwrap();
+
+        let loaded = load_config_from(&path).unwrap();
+
+        assert!(loaded.access.enabled());
+        assert_eq!(loaded.access.password_hash.as_deref(), Some("abcdef"));
+        assert_eq!(loaded.access.salt.as_deref(), Some("0011"));
+        assert_eq!(loaded.access.lock_after, LOCK_AFTER_HOUR_4);
+        let raw = fs::read_to_string(&path).unwrap();
+        assert!(raw.contains("\"access\""));
+        assert!(raw.contains("\"passwordHash\""));
+        assert!(raw.contains("\"lockAfter\""));
         let _ = fs::remove_dir_all(&dir);
     }
 
