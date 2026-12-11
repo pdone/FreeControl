@@ -2,6 +2,24 @@
 
 <a href="Update.md">中文</a> | English
 
+## v2.9.0
+
+### New
+
+- Settings now has Access control: set an access password and have the main window lock automatically on restart, when sent to the tray, or after a period of inactivity. While locked, a blurred overlay covers the content and only the correct password lets you continue, and the top bar also offers Lock now.
+- Main-display mirror windows can now show an optional Controller: a floating bar with Home, Back, Menu, Screenshot, volume, mute and Power keys. On Windows it follows the mirror window and hides when the window is minimized, maximized or full screen, while other platforms let you drag it anywhere and remember its position; in Settings you can dock it left, right or bottom and choose which keys appear and in what order.
+- The device page now has Display settings: hide individual toolbar and device-card entries you do not use, including Connect all, Disconnect all, Sort, Display mode, APP List, Parameters, Controller and Delete, or show or hide them all at once. This only affects whether an entry appears; connections, sorting, parameters and device data stay unchanged.
+
+### Improved
+
+- In the dark theme, primary buttons and selected segments now use a softer fill and ink, so their text no longer feels harsh while contrast stays clear.
+- Device page descriptions are shorter, and the global-versus-device parameter scope note now appears in the Parameters button tooltip.
+- Dialogs now share one header, scrolling area and footer structure with consistent spacing, and dialogs of the same kind have the same width.
+
+### Fixed
+
+- Fixed some dialogs shifting their content up by about 1 pixel when they opened; a dialog now stays exactly where it first appears.
+
 ## v2.8.0
 
 ### New
