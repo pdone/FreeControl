@@ -5,6 +5,8 @@
   import { fade } from 'svelte/transition';
   import { DIALOG_FADE, DIALOG_SCALE, dialogScale } from '../lib/motion';
   import { backdropClose } from '../lib/backdrop';
+  import { portal } from '../lib/portal';
+  import { snapY } from '../lib/snapY';
   import {
     config,
     hideAllDevicePageControls,
@@ -114,23 +116,24 @@
 
 <svelte:window on:keydown={onKeydown} />
 
-<div class="overlay ds-overlay show" transition:fade={DIALOG_FADE}>
+<div class="overlay ds-overlay show" use:portal transition:fade={DIALOG_FADE}>
   <div class="overlay-backdrop" role="presentation" use:backdropClose={close} />
 
   <div
-    class="modal ds-modal"
+    class="modal ds-modal shell-sectioned shell-w560"
+    use:snapY
     transition:dialogScale={DIALOG_SCALE}
     role="dialog"
     aria-modal="true"
     aria-labelledby="dsTitle"
   >
-    <header class="ds-head" data-tauri-drag-region="deep">
+    <header class="ds-head shell-head" data-tauri-drag-region="deep">
       <span class="dp-title">
         <Settings2 />
         <span class="dp-title-text" id="dsTitle">{$t('device.displaySettings.title')}</span>
       </span>
       <button
-        class="dp-icon-btn"
+        class="shell-icon-btn"
         bind:this={closeBtn}
         type="button"
         aria-label={$t('about.close')}
@@ -140,7 +143,7 @@
       </button>
     </header>
 
-    <div class="ds-body">
+    <div class="ds-body shell-body">
       {#each groups as group, gi (group.titleKey)}
         <section aria-labelledby={`dsGroup${gi}`}>
           <h3 class="ds-group-title" id={`dsGroup${gi}`}>{$t(group.titleKey)}</h3>
@@ -172,7 +175,7 @@
       {/each}
     </div>
 
-    <div class="ds-foot">
+    <div class="ds-foot shell-foot">
       <span class="ds-hint">{$t('device.displaySettings.hint')}</span>
       <div class="ds-actions">
         <button

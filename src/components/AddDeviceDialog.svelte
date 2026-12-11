@@ -4,6 +4,7 @@
   import { fade } from 'svelte/transition';
   import { DIALOG_FADE, DIALOG_SCALE, dialogScale } from '../lib/motion';
   import { backdropClose } from '../lib/backdrop';
+  import { portal } from '../lib/portal';
   import { t, translateNow } from '../lib/i18n';
   import { errorTextOf } from '../lib/message';
   import { addDevice, devices, refreshDeviceStatus } from '../lib/store';
@@ -445,11 +446,12 @@
   <div
     class="overlay show add-overlay"
     class:closing
+    use:portal
     transition:fade={DIALOG_FADE}
   >
     <div class="overlay-backdrop" role="presentation" use:backdropClose={close}></div>
     <div
-      class="modal add-device-modal"
+      class="modal add-device-modal shell-single"
       transition:dialogScale={DIALOG_SCALE}
       role="dialog"
       aria-modal="true"
@@ -457,7 +459,7 @@
     >
       <div class="add-device-inner" use:measureSize>
       <button
-        class="add-close"
+        class="shell-icon-btn add-close"
         type="button"
         aria-label={$t('wireless.close')}
         disabled={writeLocked}

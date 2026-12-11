@@ -31,7 +31,7 @@
 {#if $pendingInstall}
   <div class="overlay show" transition:fade={DIALOG_FADE}>
     <div class="overlay-backdrop" role="presentation" use:backdropClose={onBackdrop}></div>
-    <div class="modal" transition:dialogScale={DIALOG_SCALE}>
+    <div class="modal shell-single" transition:dialogScale={DIALOG_SCALE}>
       <div class="modal-drag-head" data-tauri-drag-region="deep">
         <div class="ico warn"><AlertTriangle /></div>
         <h2>{$t('unverified.title')}</h2>

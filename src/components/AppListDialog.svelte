@@ -5,6 +5,8 @@
   import { fade, fly } from 'svelte/transition';
   import { DIALOG_FADE, DIALOG_SCALE, dialogScale, prefersReducedMotion } from '../lib/motion';
   import { backdropClose } from '../lib/backdrop';
+  import { portal } from '../lib/portal';
+  import { snapY } from '../lib/snapY';
   import {
     appLists,
     appListLoading,
@@ -312,17 +314,18 @@
 
 <svelte:window on:keydown={onKeydown} on:click={onWindowClick} />
 
-<div class="overlay dp-overlay app-list-overlay show" transition:fade={DIALOG_FADE}>
+<div class="overlay dp-overlay app-list-overlay show" use:portal transition:fade={DIALOG_FADE}>
   <div class="overlay-backdrop" role="presentation" use:backdropClose={close} />
   <div
-    class="modal dp-modal app-list-modal"
+    class="modal dp-modal app-list-modal shell-sectioned shell-w720"
     class:expanded
+    use:snapY
     transition:dialogScale={DIALOG_SCALE}
     role="dialog"
     aria-modal="true"
     aria-label={$t('device.appList')}
   >
-    <header class="dp-head" data-tauri-drag-region="deep">
+    <header class="dp-head shell-head" data-tauri-drag-region="deep">
       <span class="dp-title">
         <LayoutGrid />
         <span class="dp-title-text">{$t('device.appList')}</span>
@@ -337,7 +340,7 @@
       <span class="dp-actions">
         <span class="tip-host" use:tip={expanded ? $t('device.params.collapse') : $t('device.params.expand')}>
           <button
-            class="dp-icon-btn"
+            class="shell-icon-btn"
             type="button"
             aria-label={expanded ? $t('device.params.collapse') : $t('device.params.expand')}
             aria-pressed={expanded}
@@ -346,13 +349,13 @@
             {#if expanded}<Minimize2 />{:else}<Maximize2 />{/if}
           </button>
         </span>
-        <button class="dp-icon-btn" type="button" aria-label={$t('about.close')} on:click={close}>
+        <button class="shell-icon-btn" type="button" aria-label={$t('about.close')} on:click={close}>
           <X />
         </button>
       </span>
     </header>
 
-    <div class="dp-body al-body">
+    <div class="dp-body al-body shell-body">
       <div class="al-toolbar">
         <div class="sel al-sort" bind:this={sortEl} data-v={$appSortMode}>
           <button

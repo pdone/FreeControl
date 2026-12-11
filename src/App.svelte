@@ -85,6 +85,10 @@
     <AboutDialog />
   {/if}
 
+  <!-- 页面内弹窗的挂载宿主：portal 把它们的遮罩搬到这里，避免页面滚动与切页动画
+       改变 fixed 的包含块（`.section` 的入场动画带 transform）。 -->
+  <div class="modal-layer"></div>
+
   <!-- hover 提示层（规格 `hover-tooltip`）：挂在应用级、以视口定位，故不受任何容器的滚动与裁剪
        影响 —— 侧边栏收起态的导航项提示正需要这一点（`.sidebar` 的 `overflow` 会把它裁掉）。
        层叠高于模态遮罩 `.overlay` 的 50，故「关于」弹窗打开时其控件的提示仍可见。 -->

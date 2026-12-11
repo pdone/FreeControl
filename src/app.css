@@ -3144,25 +3144,46 @@ button.ext-link:hover {
   font-family: var(--font-sans); /* 显式声明，与主界面字体一致（D15） */
 }
 
-/* ---------- 添加设备弹窗的扫描 / 配对区（spec `device-management`） ----------
-   类名与取值与 ui-design/launcher-prototype.html 同名同值（config.yaml ㉚）。
-   两个约束驱动这里的取值，改之前先看：
-   1. 状态行 `.wl-status` 有固定行高与最小高度 —— 文案在「未扫描 / 扫描中 / N 台 / 空结果」
-      之间切换时这一行高度不变（弹窗高度随结果条数变化是允许的，随**一句提示变长**变高不行）；
-   2. 结果列表 `.wl-list` 有上限高度并可滚动 —— 结果条数超过上限后弹窗不再长高
-      （0 台时该区域整体不渲染）。 */
-.add-device-modal {
-  position: relative;
-  width: min(520px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
-  overflow: hidden;
-  transition: height 180ms ease;
+/* ---------- 弹窗外壳分族（spec `app-shell`「单栏工具弹窗外壳」「分区工具弹窗外壳」） ----------
+   族类只约定结构与几何，内容语义类（.al-* / .ap-* / .about-*）仍留在各自组件。
+   单栏壳沿用 .modal 的 520 / 26 与视口 −48；分区壳统一头 / 体 / 尾三段与 18px 水平节奏。 */
+.modal.shell-single {
+  width: min(520px, calc(100vw - 48px));
 }
-.add-close {
-  position: absolute;
-  z-index: 1;
-  top: 12px;
-  right: 12px;
+.modal.shell-sectioned {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+}
+.modal.shell-sectioned .shell-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.modal.shell-sectioned .shell-body {
+  flex: 1;
+  /* flex 子项默认 min-height:auto 会拒绝收缩、把溢出泄漏到整页；置 0 后体区才是唯一滚动容器。 */
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 18px;
+}
+.modal.shell-sectioned .shell-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px 14px;
+  border-top: 1px solid var(--border);
+}
+/* 裸图标按钮（关闭 / 扩大 / 开关）：头部的统一按钮形态。 */
+.shell-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3174,14 +3195,67 @@ button.ext-link:hover {
   cursor: pointer;
   transition: 0.16s;
 }
-.add-close:hover {
+.shell-icon-btn:hover {
   background: var(--panel-2);
   color: var(--text);
 }
-.add-close svg {
+.shell-icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.shell-icon-btn svg {
   width: 17px;
   height: 17px;
   stroke: currentColor;
+}
+.shell-w720 {
+  width: min(720px, calc(100vw - 48px));
+  max-height: calc(100dvh - 48px);
+}
+.shell-w560 {
+  width: min(560px, calc(100vw - 48px));
+  max-height: min(680px, calc(100dvh - 64px));
+}
+/* 滚动条几何：滚动条只占右内边距（18 − 10），体区内容盒在滚动条出现 / 消失时保持不变。
+   应用列表的滚动容器是 .al-list（.al-body 不滚动）：让列表负外扩 10px，
+   滚动条落在体区右内边距里，行的右缘与头部 / 底栏对齐。 */
+.modal.shell-sectioned .shell-body.al-body {
+  overflow: hidden;
+}
+@supports (scrollbar-gutter: stable) {
+  .modal.shell-sectioned .shell-body:not(.al-body) {
+    scrollbar-gutter: stable;
+    padding-right: 8px;
+  }
+  .modal.shell-sectioned .shell-body.al-body .al-list {
+    scrollbar-gutter: stable;
+    margin-right: -10px;
+  }
+}
+/* 页面内弹窗的挂载宿主：portal 把遮罩移到这里，避免页面滚动 / 切页变换带动 fixed 定位。 */
+.modal-layer {
+  display: contents;
+}
+
+/* ---------- 添加设备弹窗的扫描 / 配对区（spec `device-management`） ----------
+   类名与取值与 ui-design/launcher-prototype.html 同名同值（config.yaml ㉚）。
+   两个约束驱动这里的取值，改之前先看：
+   1. 状态行 `.wl-status` 有固定行高与最小高度 —— 文案在「未扫描 / 扫描中 / N 台 / 空结果」
+      之间切换时这一行高度不变（弹窗高度随结果条数变化是允许的，随**一句提示变长**变高不行）；
+   2. 结果列表 `.wl-list` 有上限高度并可滚动 —— 结果条数超过上限后弹窗不再长高
+      （0 台时该区域整体不渲染）。 */
+.add-device-modal {
+  position: relative;
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+  transition: height 180ms ease;
+}
+/* 添加设备的关闭键：共享 .shell-icon-btn 的呈现 + 右上角绝对定位。 */
+.add-close {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  right: 12px;
 }
 .add-close:disabled {
   opacity: 0.5;
@@ -3812,29 +3886,13 @@ button.ext-link:hover {
   box-sizing: border-box;
 }
 .dp-modal {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(720px, 100%);
-  max-height: calc(100dvh - 48px);
-  /* 三区各自的内边距由内部承担，外壳只留边框与圆角。 */
-  padding: 0;
-  text-align: left;
-  overflow: hidden;
+  /* 宽度 / 高度 / 分段结构由 .modal.shell-sectioned + .shell-w720 提供。 */
   transition: width 0.18s ease, max-width 0.18s ease;
 }
 .dp-modal.expanded {
   width: 100%;
   height: calc(100dvh - 48px);
   max-height: none;
-}
-.dp-head {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px 16px 14px 20px;
-  border-bottom: 1px solid var(--border);
 }
 .dp-title {
   position: relative; /* 标题后的 `?` 以标题行为定位祖先，说明面板从标题下方展开 */
@@ -3869,52 +3927,11 @@ button.ext-link:hover {
 .dp-switch {
   margin-right: 4px;
 }
-/* 裸图标按钮（扩大 / 缩小、关闭）：与「关于」弹窗的关闭键同一套 hover 反馈。 */
-.dp-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 5px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text-faint);
-  cursor: pointer;
-  transition: 0.16s;
-}
-.dp-icon-btn:hover {
-  background: var(--panel-2);
-  color: var(--text);
-}
-.dp-icon-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.dp-icon-btn svg {
-  width: 17px;
-  height: 17px;
-  stroke: currentColor;
-}
+/* 裸图标按钮由外壳的 .shell-icon-btn 统一承担（见上方「弹窗外壳分族」）。 */
 /* ---------- 设备页显示设置弹窗（spec `device-management`）----------
    两组入口原型只切换显隐；齿轮入口常显。显隐用睁眼/闭眼 + 实线/灰虚线 + 明度表达，
    不占用 success 状态色；本弹窗不呈现图例，只保留一行作用边界说明。 */
-/* 与控制器功能弹窗同一套外壳：560px 宽、头部 / 体区 / 底栏分段、底栏上方一条分隔线。 */
-.modal.ds-modal {
-  width: min(560px, calc(100vw - 48px));
-  max-height: min(680px, calc(100vh - 64px));
-  padding: 0;
-  gap: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.ds-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--border);
-}
+/* 与控制器功能弹窗同一套外壳（.shell-sectioned + .shell-w560），本段只补内容样式。 */
 .ds-head .dp-title {
   font-size: 14px;
   font-weight: 650;
@@ -3922,13 +3939,13 @@ button.ext-link:hover {
 .ds-head .dp-title > svg {
   color: var(--accent-hover);
 }
-.ds-head .dp-icon-btn {
+.ds-head .shell-icon-btn {
   width: 30px;
   height: 30px;
   padding: 0;
   border-radius: 8px;
 }
-.ds-head .dp-icon-btn:hover {
+.ds-head .shell-icon-btn:hover {
   background: var(--accent-soft);
   color: var(--text);
 }
@@ -3936,10 +3953,6 @@ button.ext-link:hover {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 14px 18px;
 }
 .ds-group-title {
   margin: 0 0 8px;
@@ -4034,14 +4047,6 @@ button.ext-link:hover {
   line-height: 1.5;
   color: var(--text-faint);
 }
-.ds-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 18px 14px;
-  border-top: 1px solid var(--border);
-}
 .ds-actions {
   display: flex;
   flex: none;
@@ -4056,14 +4061,6 @@ button.ext-link:hover {
   color: var(--warn);
   background: var(--accent-weak);
   border-bottom: 1px solid var(--border);
-}
-.dp-body {
-  flex: 1;
-  /* 关键：flex 子项默认 min-height:auto 会拒绝收缩、把溢出泄漏到整页（同 `.content` 那条）。
-     置 0 之后体区才真正成为唯一滚动容器。 */
-  min-height: 0;
-  overflow-y: auto;
-  padding: 16px 20px;
 }
 .dp-grid {
   display: grid;
@@ -4120,12 +4117,6 @@ button.ext-link:hover {
   height: 36px;
 }
 .dp-foot {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--border);
   background: var(--panel-2);
 }
 .dp-foot-label {
@@ -4183,7 +4174,7 @@ button.ext-link:hover {
 }
 
 /* ---------- 应用列表弹窗（app-list-launch） ----------
-   外壳复用 .dp-overlay / .dp-modal / .dp-head；本段只补工具栏、排序下拉与列表。
+   外壳复用 .dp-overlay 与共享分区壳（.shell-sectioned / .shell-head / .shell-body）；本段只补工具栏、排序下拉与列表。
    排序、搜索、刷新三处由 --al-control-h 一个取值派生高度。 */
 .app-list-modal {
   height: min(560px, calc(100dvh - 48px));
@@ -4193,8 +4184,6 @@ button.ext-link:hover {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  /* 只有列表滚动：工具栏常驻，搜索框不会随列表滚走；底部提示为绝对定位浮层，不占布局。 */
-  overflow: hidden;
 }
 .al-toolbar {
   --al-control-h: 34px;
@@ -4310,8 +4299,8 @@ button.ext-link:hover {
 /* 底部悬浮提示：绝对定位叠在列表之上，不参与布局、不改变列表高度，也不拦截点击。 */
 .al-toast-host {
   position: absolute;
-  left: 20px;
-  right: 20px;
+  left: 18px;
+  right: 18px;
   bottom: 16px;
   display: flex;
   justify-content: center;

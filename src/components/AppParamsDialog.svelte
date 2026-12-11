@@ -8,6 +8,7 @@
   import { fade } from 'svelte/transition';
   import { DIALOG_FADE, DIALOG_SCALE, dialogScale } from '../lib/motion';
   import { backdropClose } from '../lib/backdrop';
+  import { snapY } from '../lib/snapY';
   import {
     appParams,
     defaults,
@@ -139,14 +140,15 @@
   <div class="overlay-backdrop" role="presentation" use:backdropClose={close} />
 
   <div
-    class="modal dp-modal ap-modal"
+    class="modal dp-modal ap-modal shell-sectioned shell-w720"
     class:expanded
+    use:snapY
     transition:dialogScale={DIALOG_SCALE}
     role="dialog"
     aria-modal="true"
     aria-label={$t('appParams.dialogAria', { name: appName, package: packageName })}
   >
-    <header class="dp-head" data-tauri-drag-region="deep">
+    <header class="dp-head shell-head" data-tauri-drag-region="deep">
       <span class="dp-title">
         <SlidersHorizontal />
         <span class="dp-title-text">{$t('appParams.title', { name: appName })}</span>
@@ -173,7 +175,7 @@
           use:tip={expanded ? $t('device.params.collapse') : $t('device.params.expand')}
         >
           <button
-            class="dp-icon-btn"
+            class="shell-icon-btn"
             type="button"
             aria-label={expanded ? $t('device.params.collapse') : $t('device.params.expand')}
             aria-pressed={expanded}
@@ -183,7 +185,7 @@
           </button>
         </span>
 
-        <button class="dp-icon-btn" type="button" aria-label={$t('about.close')} on:click={close}>
+        <button class="shell-icon-btn" type="button" aria-label={$t('about.close')} on:click={close}>
           <X />
         </button>
       </span>
@@ -194,7 +196,7 @@
     {/if}
 
     <div
-      class="dp-body"
+      class="dp-body shell-body"
       class:panel-up={panelUp}
       on:pointerover={trackPanelSpace}
       on:focusin={trackPanelSpace}
@@ -219,7 +221,7 @@
       </div>
     </div>
 
-    <footer class="dp-foot ap-foot">
+    <footer class="dp-foot ap-foot shell-foot">
       <button
         class="btn ghost sm"
         type="button"
@@ -234,10 +236,6 @@
 </div>
 
 <style>
-  .ap-modal {
-    width: min(680px, 100%);
-  }
-
   .ap-foot {
     justify-content: flex-end;
     gap: 12px;

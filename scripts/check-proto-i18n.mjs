@@ -250,8 +250,12 @@ function main() {
   const drift = [];
   for (const [src, out] of Object.entries(dict)) {
     if (!zhValues.has(src)) continue;
-    const key = Object.keys(zh).find((k) => zh[k] === src);
-    if (key && en[key] !== undefined && en[key] !== out) drift.push(`${src} ⇒ ${out}（产品：${en[key]}）`);
+    // 同一中文源串可能对应多个产品键（如「主屏幕」同时是视频源选项与控制键）；
+    // 映射只表达这一个源串，译文命中其中任一键即视为一致，避免按键序误报。
+    const keys = Object.keys(zh).filter((k) => zh[k] === src && en[k] !== undefined);
+    if (keys.length && !keys.some((k) => en[k] === out)) {
+      drift.push(`${src} ⇒ ${out}（产品：${keys.map((k) => en[k]).join(' / ')}）`);
+    }
   }
 
   // `X的说明` 由 `X` 的译文派生，避免这些可访问名各写一遍还写歪；

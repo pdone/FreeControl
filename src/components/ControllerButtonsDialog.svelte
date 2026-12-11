@@ -7,6 +7,8 @@
   import { t } from '../lib/i18n';
   import { DIALOG_FADE, DIALOG_SCALE, dialogScale } from '../lib/motion';
   import { backdropClose } from '../lib/backdrop';
+  import { portal } from '../lib/portal';
+  import { snapY } from '../lib/snapY';
   import { applyControllerPrefs, config } from '../lib/store';
   import { CONTROLLER_BUTTONS } from '../lib/controllerCatalog';
   import {
@@ -320,22 +322,23 @@
 
 <svelte:window on:keydown={onKeydown} />
 
-<div class="overlay show" transition:fade={DIALOG_FADE} class:is-dragging={!!drag}>
+<div class="overlay show" use:portal transition:fade={DIALOG_FADE} class:is-dragging={!!drag}>
   <div class="overlay-backdrop" role="presentation" use:backdropClose={close} />
 
   <div
-    class="modal ctrl-modal"
+    class="modal ctrl-modal shell-sectioned shell-w560"
+    use:snapY
     transition:dialogScale={DIALOG_SCALE}
     role="dialog"
     aria-modal="true"
     aria-labelledby="ctrlDialogTitle"
   >
-    <header class="ctrl-head" data-tauri-drag-region="deep">
+    <header class="ctrl-head shell-head" data-tauri-drag-region="deep">
       <span class="ctrl-title" id="ctrlDialogTitle"
         ><Gamepad2 />{$t('controller.dialog.title')}</span
       >
       <button
-        class="ctrl-close"
+        class="ctrl-close shell-icon-btn"
         bind:this={closeBtn}
         type="button"
         aria-label={$t('controller.dialog.close')}
@@ -345,7 +348,7 @@
       </button>
     </header>
 
-    <div class="ctrl-body">
+    <div class="ctrl-body shell-body">
       {#each ZONES as zone (zone)}
         {@const list = prefs[zone]}
         {@const title =
@@ -395,7 +398,7 @@
       {/each}
     </div>
 
-    <footer class="ctrl-foot">
+    <footer class="ctrl-foot shell-foot">
       <span>{$t('controller.dialog.hint')}</span>
       <div class="ctrl-foot-right">
         <span class="live" aria-live="polite">{notice}</span>
@@ -408,21 +411,9 @@
 </div>
 
 <style>
-  .ctrl-modal {
-    width: min(560px, calc(100vw - 48px));
-    max-height: min(680px, calc(100vh - 64px));
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
+  /* 头部 / 体区 / 底栏的结构与间距由 .shell-head / .shell-body / .shell-foot 提供。 */
   .ctrl-head {
-    display: flex;
-    align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 14px 18px;
-    border-bottom: 1px solid var(--border);
   }
 
   .ctrl-title {
@@ -443,35 +434,10 @@
   .ctrl-close {
     width: 30px;
     height: 30px;
-    display: grid;
-    place-items: center;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--text-dim);
-    cursor: pointer;
-  }
-
-  .ctrl-close:hover {
-    background: var(--accent-soft);
-    color: var(--text);
-  }
-
-  .ctrl-close:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  .ctrl-close :global(svg) {
-    width: 16px;
-    height: 16px;
+    padding: 0;
   }
 
   .ctrl-body {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 14px 18px;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
@@ -610,12 +576,6 @@
   }
 
   .ctrl-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 10px 18px 14px;
-    border-top: 1px solid var(--border);
     color: var(--text-faint);
     font-size: 11.5px;
     line-height: 1.5;

@@ -15,6 +15,8 @@
   import { fade } from 'svelte/transition';
   import { DIALOG_FADE, DIALOG_SCALE, dialogScale } from '../lib/motion';
   import { backdropClose } from '../lib/backdrop';
+  import { portal } from '../lib/portal';
+  import { snapY } from '../lib/snapY';
   import {
     defaults,
     devices,
@@ -155,18 +157,19 @@
 
 <svelte:window on:keydown={onKeydown} />
 
-<div class="overlay dp-overlay show" transition:fade={DIALOG_FADE}>
+<div class="overlay dp-overlay show" use:portal transition:fade={DIALOG_FADE}>
   <div class="overlay-backdrop" role="presentation" use:backdropClose={close} />
 
   <div
-    class="modal dp-modal"
+    class="modal dp-modal shell-sectioned shell-w720"
     class:expanded
+    use:snapY
     transition:dialogScale={DIALOG_SCALE}
     role="dialog"
     aria-modal="true"
     aria-label={device ? $t('device.overrideTitle', { alias: device.alias }) : $t('device.params')}
   >
-    <header class="dp-head" data-tauri-drag-region="deep">
+    <header class="dp-head shell-head" data-tauri-drag-region="deep">
       <span class="dp-title">
         <SlidersHorizontal />
         <span class="dp-title-text">{$t('device.overrideTitle', { alias: device?.alias ?? '' })}</span>
@@ -183,7 +186,7 @@
           use:tip={expanded ? $t('device.params.collapse') : $t('device.params.expand')}
         >
           <button
-            class="dp-icon-btn"
+            class="shell-icon-btn"
             aria-label={expanded ? $t('device.params.collapse') : $t('device.params.expand')}
             aria-pressed={expanded}
             on:click={() => (expanded = !expanded)}
@@ -192,7 +195,7 @@
           </button>
         </span>
 
-        <button class="dp-icon-btn" aria-label={$t('about.close')} on:click={close}><X /></button>
+        <button class="shell-icon-btn" aria-label={$t('about.close')} on:click={close}><X /></button>
       </span>
     </header>
 
@@ -202,7 +205,7 @@
     {/if}
 
     <div
-      class="dp-body"
+      class="dp-body shell-body"
       class:panel-up={panelUp}
       on:pointerover={trackPanelSpace}
       on:focusin={trackPanelSpace}
@@ -226,7 +229,7 @@
       </div>
     </div>
 
-    <footer class="dp-foot">
+    <footer class="dp-foot shell-foot">
       <span class="dp-foot-label" aria-hidden="true"><Terminal /></span>
       {#if parts}
         <div class="dp-preview" bind:this={previewEl} on:wheel|nonpassive={onPreviewWheel}>
