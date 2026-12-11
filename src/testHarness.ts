@@ -1,10 +1,11 @@
 // 仅在浏览器测试入口使用：以本地状态替身驱动真实 DevicePage。
-// 不进入 index.html / 生产构建（Vite 只以 index.html 为入口）。
+// 不进入 index.html / 生产构建（Vite 生产构建只以 index.html 与 controller.html 为入口）。
 import './app.css';
 import { get } from 'svelte/store';
 import DevicePage from './components/DevicePage.svelte';
 import TooltipLayer from './components/TooltipLayer.svelte';
 import { BUILTIN_DEFAULTS } from './lib/defaults';
+import { DEFAULT_CONTROLLER_PREFS } from './lib/controllerPrefs';
 import { applyAppearance } from './lib/theme';
 import { applyLanguage } from './lib/i18n';
 import {
@@ -101,6 +102,7 @@ let config: AppConfig = {
       displayMode: true,
       appList: true,
       params: true,
+      controller: true,
       delete: true,
     },
     uiFont: null,
@@ -110,6 +112,7 @@ let config: AppConfig = {
   tray: { iconStyle: 'color', closeToTray: false },
   access: { passwordHash: null, salt: null, lockAfter: 'never' },
   externalControl: { fuyuEnabled: false },
+  controller: { ...DEFAULT_CONTROLLER_PREFS },
 };
 
 let statusSequence = 1;

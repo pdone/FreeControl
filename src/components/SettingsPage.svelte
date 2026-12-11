@@ -29,6 +29,8 @@
     setUiScale,
     setUpdateFrequency,
     trayReady,
+    setControllerAutoShow,
+    setControllerDock,
   } from '../lib/store';
   import {
     ACCENTS,
@@ -46,7 +48,14 @@
   import FontPicker from './FontPicker.svelte';
   import LockAfterSelect from './LockAfterSelect.svelte';
   import SettingsLogCards from './SettingsLogCards.svelte';
+  import ControllerButtonsDialog from './ControllerButtonsDialog.svelte';
   import { Check, Eye, EyeOff, RefreshCw } from 'lucide-svelte';
+  import {
+    CONTROLLER_DOCKS,
+    enabledControllerCount,
+    resolveControllerPrefs,
+  } from '../lib/controllerPrefs';
+  import { CONTROLLER_DOCK_META } from '../lib/controllerCatalog';
   import { DEFAULT_LANGUAGE, t, type MessageKey } from '../lib/i18n';
   import type {
     AccessPrefs,
@@ -139,6 +148,9 @@
   let accessError: unknown = null;
   let passwordEl: HTMLInputElement | null = null;
   $: fuyuEnabled = $config?.externalControl?.fuyuEnabled ?? false;
+  $: controllerPrefs = resolveControllerPrefs($config?.controller);
+  $: controllerButtonCount = enabledControllerCount(controllerPrefs);
+  let controllerDialogOpen = false;
   $: externalStatus = $localControlStatus;
   $: externalRunning = fuyuEnabled && externalStatus.status === 'running';
   $: externalStarting =
@@ -152,6 +164,10 @@
 
   function onFuyuToggle(e: Event): void {
     setFuyuEnabled((e.currentTarget as HTMLInputElement).checked);
+  }
+
+  function onControllerAutoShowToggle(e: Event): void {
+    setControllerAutoShow((e.currentTarget as HTMLInputElement).checked);
   }
 
   /** 保存访问密码：输入去空白后为空不提交；写入配置时才生成盐与哈希。 */
@@ -534,7 +550,74 @@
     </div>
   </div>
 
-  <div class="card col2">
+  <div class="card">
+    <h3>{$t('settings.controller.title')}</h3>
+    <div class="field">
+      <div class="toggle">
+        <span class="t-label"
+          >{$t('settings.controller.autoShow')}<HelpTip
+            title={$t('settings.controller.autoShowHelpTitle')}
+            label={$t('settings.controller.autoShowHelpLabel')}
+          >
+            <span class="fhelp-p">{$t('settings.controller.autoShowHelp')}</span>
+          </HelpTip></span
+        >
+        <label class="switch">
+          <input
+            type="checkbox"
+            checked={controllerPrefs.autoShow}
+            on:change={onControllerAutoShowToggle}
+          />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="flabel"
+        >{$t('settings.controller.dock')}<HelpTip
+          title={$t('settings.controller.dockHelpTitle')}
+          label={$t('settings.controller.dockHelpLabel')}
+        >
+          <span class="fhelp-p">{$t('settings.controller.dockHelp')}</span>
+        </HelpTip></span
+      >
+      <div class="seg" use:segSlide>
+        {#each CONTROLLER_DOCKS as d (d)}
+          <button
+            class:active={controllerPrefs.dock === d}
+            on:click={() => setControllerDock(d)}
+            >{$t(CONTROLLER_DOCK_META[d].labelKey)}</button
+          >
+        {/each}
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="flabel"
+        >{$t('settings.controller.buttons')}<HelpTip
+          title={$t('settings.controller.buttonsHelpTitle')}
+          label={$t('settings.controller.buttonsHelpLabel')}
+        >
+          <span class="fhelp-p">{$t('settings.controller.buttonsHelp')}</span>
+        </HelpTip></span
+      >
+      <div class="path-row">
+        <span class="hint"
+          >{$t('settings.controller.buttonsCount', { count: controllerButtonCount })}</span
+        >
+        <button class="btn sm" on:click={() => (controllerDialogOpen = true)}>
+          {$t('settings.controller.configure')}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  {#if controllerDialogOpen}
+    <ControllerButtonsDialog on:close={() => (controllerDialogOpen = false)} />
+  {/if}
+
+  <div class="card">
     <h3>{$t('settings.access.title')}</h3>
     <div class="access-grid">
       <div class="field">

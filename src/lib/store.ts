@@ -82,11 +82,17 @@ import {
   setTrayMenuLabels,
   setTrayHidden,
   markAppExiting,
+  getControllerState,
+  toggleDeviceController as toggleDeviceControllerCmd,
+  setControllerLocked as setControllerLockedCmd,
+  EVENT_CONTROLLER_NOTICE,
+  EVENT_CONTROLLER_STATE,
   EVENT_DEVICE_STATUS,
   EVENT_LOCAL_CONTROL_STATUS,
   EVENT_SESSION_CHANGED,
   EVENT_TRAY_QUIT,
 } from './api';
+import { messageText } from './message';
 import {
   DEFAULT_LOCK_AFTER,
   createPasswordRecord,
@@ -107,6 +113,9 @@ import type {
   CompatStatus,
   ConnectRequest,
   ConnectResult,
+  ControllerButtonId,
+  ControllerPrefs,
+  ControllerRuntimeState,
   Defaults,
   Device,
   DeviceListDensity,
@@ -142,6 +151,11 @@ import {
   allDevicePageControlsVisible,
   resolveDevicePageControls,
 } from './devicePageControls';
+import {
+  DEFAULT_CONTROLLER_PREFS,
+  isControllerDock,
+  resolveControllerPrefs,
+} from './controllerPrefs';
 
 export const config = writable<AppConfig | null>(null);
 
@@ -300,6 +314,55 @@ export function hideAllDevicePageControls(): void {
     c ? { ...c, ui: { ...uiOf(c), devicePageControls: hidden } } : c,
   );
   scheduleSave();
+}
+
+// ── 悬浮控制器偏好（设置页 / 功能配置弹窗）────────────────────────
+
+function controllerOf(c: AppConfig | null): ControllerPrefs {
+  return resolveControllerPrefs(c?.controller);
+}
+
+/** 连接后自动显示；只影响之后建立的会话，不加事务地走同一条去抖保存路径。 */
+export function setControllerAutoShow(autoShow: boolean): void {
+  config.update((c) =>
+    c ? { ...c, controller: { ...controllerOf(c), autoShow } } : c,
+  );
+  scheduleSave();
+}
+
+/** 吸附位置：左 / 右 / 下；吸附位置与按钮配置改动会立即作用到已打开控制器。 */
+export function setControllerDock(dock: ControllerPrefs['dock']): void {
+  if (!isControllerDock(dock)) return;
+  config.update((c) =>
+    c ? { ...c, controller: { ...controllerOf(c), dock } } : c,
+  );
+  scheduleSave();
+}
+
+/** 按钮配置（顺序 + 显隐）：先按后端同一口径归一化，再写入并去抖落盘。 */
+export function applyControllerPrefs(prefs: ControllerPrefs): void {
+  const normalized = resolveControllerPrefs(prefs);
+  config.update((c) => (c ? { ...c, controller: normalized } : c));
+  scheduleSave();
+}
+
+/** 控制器按钮目录的测试与组件辅助：返回当前归一化后的偏好。 */
+export function currentControllerPrefs(): ControllerPrefs {
+  return controllerOf(get(config));
+}
+
+/** 重新读取控制器运行期状态（设备卡入口）。 */
+export async function refreshControllerRuntime(): Promise<void> {
+  try {
+    applyControllerRuntime(await getControllerState());
+  } catch (e) {
+    console.error('读取控制器状态失败', e);
+  }
+}
+
+/** 设备卡切换：显示 / 隐藏该设备主屏会话的控制器。 */
+export async function toggleDeviceController(deviceId: string): Promise<void> {
+  applyControllerRuntime(await toggleDeviceControllerCmd(deviceId));
 }
 
 /** 界面语言（设置页）：改配置 → 订阅立即应用 → 去抖落盘。 */
@@ -463,6 +526,17 @@ function writeLockOnStartCache(lock: boolean): void {
 
 /** 主窗口是否处于锁定态。启动时先按缓存给出初值，配置到达后校正。 */
 export const locked = writable<boolean>(readLockOnStartCache());
+
+// 访问锁是前端状态；控制器是独立窗口，必须显式通知后端在锁定时隐藏。
+// 首次订阅会立刻同步一次当前值，覆盖「启动即锁定」的情形。
+let controllerLockSynced: boolean | null = null;
+locked.subscribe((value) => {
+  if (value === controllerLockSynced) return;
+  controllerLockSynced = value;
+  void setControllerLockedCmd(value)
+    .then(applyControllerRuntime)
+    .catch((e) => console.error('同步控制器锁定状态失败', e));
+});
 
 let lastActivity = Date.now();
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -851,6 +925,57 @@ export const sessionNotice = writable<SessionNotice | null>(null);
  */
 export const deviceNotices = writable<Record<string, UserError>>({});
 
+/** 悬浮控制器的设备级运行期状态（设备卡入口据此显示可用性与开关态）。 */
+export const controllerRuntime = writable<ControllerRuntimeState | null>(null);
+
+/** 应用级轻提示（控制器截图 / 动作反馈等）。 */
+export type ToastKind = 'info' | 'error';
+export interface ToastItem {
+  id: number;
+  kind: ToastKind;
+  text: string;
+}
+export const toasts = writable<ToastItem[]>([]);
+let toastSeq = 0;
+const toastTimers = new Map<number, ReturnType<typeof setTimeout>>();
+
+export function pushToast(kind: ToastKind, text: string, timeoutMs = 4200): void {
+  if (!text) return;
+  toastSeq += 1;
+  const id = toastSeq;
+  toasts.update((list) => [...list, { id, kind, text }]);
+  const timer = setTimeout(() => {
+    toastTimers.delete(id);
+    toasts.update((list) => list.filter((item) => item.id !== id));
+  }, timeoutMs);
+  toastTimers.set(id, timer);
+}
+
+export function dismissToast(id: number): void {
+  const timer = toastTimers.get(id);
+  if (timer) clearTimeout(timer);
+  toastTimers.delete(id);
+  toasts.update((list) => list.filter((item) => item.id !== id));
+}
+
+function applyControllerRuntime(state: ControllerRuntimeState): void {
+  controllerRuntime.set(state);
+}
+
+/** 控制器截图 / 动作的后端提示 → 统一提示层。 */
+async function listenControllerNotices(): Promise<void> {
+  await listen<unknown>(EVENT_CONTROLLER_NOTICE, (event) => {
+    const payload = event.payload;
+    const text = messageText(payload as UserMessage | UserError);
+    if (!text) return;
+    const isError =
+      typeof payload === 'object' &&
+      payload !== null &&
+      (payload as { code?: string }).code?.includes('Failed') === true;
+    pushToast(isError ? 'error' : 'info', text);
+  });
+}
+
 /** 把连接结果里按设备的警告同步到设备卡提示位。 */
 function applyConnectWarnings(outcomes: ConnectResult['outcomes']): void {
   const map = { ...get(deviceNotices) };
@@ -934,12 +1059,15 @@ function applyConfig(c: AppConfig): void {
       logging: local.logging,
       update: local.update,
       tray: local.tray,
+      // 控制器偏好同属前端写入，去抖窗口内保留本地副本。
+      controller: resolveControllerPrefs(local.controller),
     });
   } else {
     config.set({
       ...c,
       devices: acceptedDevices,
       deviceList: acceptedPrefs,
+      controller: resolveControllerPrefs(c.controller),
     });
   }
 }
@@ -2029,6 +2157,7 @@ export async function initApp(): Promise<void> {
       // 回写失败只记录：迁移是纯读时归一化，下次启动会重跑，不影响本次使用。
       await saveConfig(c).catch((e) => console.error('迁移配置取值后回写失败', e));
     }
+    c.controller = resolveControllerPrefs(c.controller);
     config.set(c);
     // 与后续事件同一入口：初始配置也带修订号，旧状态快照无法把它覆盖回去。
     applyDeviceListSnapshot({ devices: c.devices, deviceList: c.deviceList });
@@ -2062,6 +2191,7 @@ export async function initApp(): Promise<void> {
       tray: DEFAULT_TRAY,
       access: DEFAULT_ACCESS,
       externalControl: DEFAULT_EXTERNAL_CONTROL,
+      controller: { ...DEFAULT_CONTROLLER_PREFS },
     });
   }
   // 锁定运行时在配置（或兜底快照）就位后初始化一次：校正启动锁定态并布好无操作计时。
@@ -2085,6 +2215,17 @@ export async function initApp(): Promise<void> {
     await loadSessions();
   } catch (e) {
     console.error('加载会话列表失败', e);
+  }
+  void listenControllerNotices().catch((e) =>
+    console.error('订阅控制器提示失败', e),
+  );
+  try {
+    await listen<ControllerRuntimeState>(EVENT_CONTROLLER_STATE, (e) =>
+      applyControllerRuntime(e.payload),
+    );
+    applyControllerRuntime(await getControllerState());
+  } catch (e) {
+    console.error('加载控制器状态失败', e);
   }
   try {
     await loadProxies();

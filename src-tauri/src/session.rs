@@ -1330,6 +1330,9 @@ pub fn reap_exited(app: &AppHandle) -> bool {
             changed = true;
         }
     }
+    if changed {
+        crate::controller::request_reconcile(app);
+    }
     changed
 }
 
@@ -1747,6 +1750,8 @@ pub(crate) fn start_session(
         // 时间与修订号一起下发，最近时间排序与迟到快照防护都以此为准。
         device::publish_status(app);
     }
+    // 新会话可能需要在主屏窗口旁出现控制器；统一由控制器的 reconcile 收敛。
+    crate::controller::request_reconcile(app);
     Ok(StartOutcome {
         reused: plan.reused,
         time_warning,
@@ -1839,6 +1844,9 @@ fn stop_sessions_of_device(app: &AppHandle, device_id: &str) -> Result<bool, Str
             }
         }
     }
+    if stopped {
+        crate::controller::request_reconcile(app);
+    }
     match first_err {
         Some(e) => Err(e),
         None => Ok(stopped),
@@ -1856,6 +1864,7 @@ fn stop_session_by_id(app: &AppHandle, session_id: &str) -> Result<bool, String>
     match stop_child(&record.child, record.pid, GRACEFUL_TIMEOUT) {
         Ok(code) => {
             record_exit(&record, code);
+            crate::controller::request_reconcile(app);
             Ok(true)
         }
         Err(e) => Err(e),

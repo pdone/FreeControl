@@ -7,6 +7,7 @@ mod app_update;
 mod apps;
 mod assets;
 mod config;
+mod controller;
 mod device;
 mod download;
 mod fonts;
@@ -51,6 +52,10 @@ pub struct AppState {
     /// 算作「已连接」，而槽位分配只考虑这类会话的占用。已结束的记录**保留**在表里，供
     /// 「设置」页查看会话输出（tasks 9.4），数量由 `session::MAX_ENDED_SESSIONS` 限制。
     pub sessions: Mutex<HashMap<String, session::SessionRecord>>,
+    /// 会话级悬浮控制器的窗口表、设备运行期覆盖与访问锁状态。
+    pub controller: Mutex<controller::ControllerState>,
+    /// 每个连接标识的常驻 adb shell（控制器按键走 stdin，避免每次点击重启进程）。
+    pub controller_shells: Mutex<controller::ShellPool>,
     /// 最近一次设备状态探测结果（tasks 6.3 / 9.1）。
     ///
     /// 放在状态里而不是订阅线程的局部变量：连接 / 断开后要立即重算并推送设备状态，
@@ -350,6 +355,8 @@ fn main() {
                 pending: Mutex::new(None),
                 install: Mutex::new(None),
                 sessions: Mutex::new(HashMap::new()),
+                controller: Mutex::new(controller::ControllerState::default()),
+                controller_shells: Mutex::new(controller::ShellPool::default()),
                 adb_probe: Mutex::new(device::AdbProbe::default()),
                 device_status: Mutex::new(None),
                 channel_memory: Mutex::new(download::ChannelMemory::default()),
@@ -373,7 +380,9 @@ fn main() {
                 "启动后仍未显示窗口",
             );
             // 设备状态订阅线程（tasks 6.3）：必须在 `manage` 之后启动 —— 它要读状态。
-            device::spawn_status_subscriber(handle);
+            device::spawn_status_subscriber(handle.clone());
+            // Windows 控制器跟随线程（仅 Windows 有实际工作）。
+            controller::start_tracker(handle);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -409,6 +418,13 @@ fn main() {
             session::list_sessions,
             session::get_session_log,
             session::clear_session_log,
+            controller::controller_get_state,
+            controller::controller_toggle_device,
+            controller::controller_set_locked,
+            controller::controller_painted,
+            controller::controller_self_session,
+            controller::controller_key,
+            controller::controller_screenshot,
             download::get_proxy_list,
             download::add_proxy_address,
             download::remove_proxy_address,
@@ -452,6 +468,7 @@ fn main() {
             // 会话由本应用持有：退出前结束它们，否则会留下无人管理、也无人能断开的投屏窗口。
             if let tauri::RunEvent::Exit = event {
                 local_control::shutdown(&handle);
+                controller::shutdown_shells(&handle);
                 session::shutdown_all(handle);
                 // 必须在进程结束前摘掉：Tauri 在本次事件后直接 `process::exit`，托管状态不会
                 // 析构，漏掉这一步会在通知区留下需要鼠标划过才消失的残留图标。
@@ -850,6 +867,41 @@ mod tests {
                 source.contains(pattern),
                 "download.rs 缺少平台门控（{what}）：Windows 产物会把运行期不可达的 tar 解压路径\
                  重新编进去，体积回升"
+            );
+        }
+    }
+
+    /// 控制器窗口能力：标签匹配、首帧显示与缩放权限缺一不可。
+    #[test]
+    fn capability_covers_controller_windows() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/capabilities/controller.json");
+        let raw = std::fs::read_to_string(path).unwrap();
+        let json: Value = serde_json::from_str(&raw).unwrap();
+        let windows: Vec<&str> = json["windows"]
+            .as_array()
+            .expect("控制器能力必须有 windows 数组")
+            .iter()
+            .filter_map(|v| v.as_str())
+            .collect();
+        assert!(
+            windows.iter().any(|w| *w == "controller-*"),
+            "控制器窗口标签以 controller- 开头，能力清单未覆盖：{windows:?}"
+        );
+        let perms: Vec<&str> = json["permissions"]
+            .as_array()
+            .expect("控制器能力必须有 permissions 数组")
+            .iter()
+            .filter_map(|v| v.as_str())
+            .collect();
+        for needed in [
+            "core:default",
+            "core:window:allow-show",
+            "core:window:allow-start-dragging",
+            "core:webview:allow-set-webview-zoom",
+        ] {
+            assert!(
+                perms.iter().any(|p| *p == needed),
+                "控制器窗口依赖 {needed}，但 capabilities/controller.json 未声明：{perms:?}"
             );
         }
     }

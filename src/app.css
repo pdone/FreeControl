@@ -833,6 +833,7 @@ textarea,
 .card.col2 {
   grid-column: span 2;
 }
+
 /* 设置页右列：自动更新与托盘两张卡叠放。子卡按内容高度分配剩余空间 ——
    非 Windows 不渲染托盘卡时，自动更新仍拉伸到与外观等高，右下不露出页面底色。 */
 .card-stack {
@@ -2776,6 +2777,15 @@ button.ext-link:hover {
     transform: none;
   }
 }
+/* 控制器入口处于「显示中」：用强调色软底 + 描边与文字一起区分，与未启用态一眼可辨。 */
+.btn.controller-on {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+.btn.controller-on:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
 .btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
@@ -3888,17 +3898,39 @@ button.ext-link:hover {
 /* ---------- 设备页显示设置弹窗（spec `device-management`）----------
    两组入口原型只切换显隐；齿轮入口常显。显隐用睁眼/闭眼 + 实线/灰虚线 + 明度表达，
    不占用 success 状态色；本弹窗不呈现图例，只保留一行作用边界说明。 */
+/* 与控制器功能弹窗同一套外壳：560px 宽、头部 / 体区 / 底栏分段、底栏上方一条分隔线。 */
 .modal.ds-modal {
+  width: min(560px, calc(100vw - 48px));
+  max-height: min(680px, calc(100vh - 64px));
+  padding: 0;
+  gap: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  max-height: calc(100vh - 48px);
   overflow: hidden;
 }
 .ds-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.ds-head .dp-title {
+  font-size: 14px;
+  font-weight: 650;
+}
+.ds-head .dp-title > svg {
+  color: var(--accent-hover);
+}
+.ds-head .dp-icon-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 8px;
+}
+.ds-head .dp-icon-btn:hover {
+  background: var(--accent-soft);
+  color: var(--text);
 }
 .ds-body {
   display: flex;
@@ -3907,10 +3939,11 @@ button.ext-link:hover {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  padding: 14px 18px;
 }
 .ds-group-title {
   margin: 0 0 8px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-dim);
 }
@@ -3920,12 +3953,16 @@ button.ext-link:hover {
   gap: 8px;
 }
 .ds-chip {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 7px;
-  height: 32px;
-  padding: 0 10px;
-  border: 1.5px solid var(--border-strong);
+  gap: 6px;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--panel-2);
   color: var(--text);
@@ -3950,10 +3987,17 @@ button.ext-link:hover {
   opacity: 0.55;
 }
 .ds-chip-main {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
+  flex: 0 0 auto;
   min-width: 0;
+}
+.ds-chip-main > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ds-chip-main svg {
   width: 15px;
@@ -3971,6 +4015,7 @@ button.ext-link:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
   width: 14px;
   height: 14px;
   color: var(--accent-text);
@@ -3983,13 +4028,23 @@ button.ext-link:hover {
   height: 14px;
 }
 .ds-hint {
+  flex: 1 1 auto;
   margin: 0;
-  font-size: 11px;
-  color: var(--text-dim);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-faint);
 }
 .ds-foot {
   display: flex;
-  justify-content: flex-start;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px 14px;
+  border-top: 1px solid var(--border);
+}
+.ds-actions {
+  display: flex;
+  flex: none;
   gap: 8px;
 }
 
@@ -4505,15 +4560,11 @@ button.ext-link:hover {
 }
 
 /* 「访问密码」卡片：整行宽，卡内左右两栏；窄窗口退单列。 */
+/* 控制器与访问控制并排各占一列后，访问控制卡内也改为单列，避免半宽里再分两栏。 */
 .access-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 18px;
-}
-@media (max-width: 760px) {
-  .access-grid {
-    grid-template-columns: 1fr;
-  }
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
 }
 .access-row {
   display: flex;

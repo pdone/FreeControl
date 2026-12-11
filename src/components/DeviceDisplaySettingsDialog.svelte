@@ -23,6 +23,7 @@
     Eye,
     EyeOff,
     LayoutGrid,
+    Gamepad2,
     LayoutList,
     Settings2,
     SlidersHorizontal,
@@ -58,6 +59,7 @@
       items: [
         { id: 'appList', labelKey: 'device.appList', icon: LayoutGrid },
         { id: 'params', labelKey: 'device.params', icon: SlidersHorizontal },
+        { id: 'controller', labelKey: 'device.controller', icon: Gamepad2 },
         { id: 'delete', labelKey: 'device.delete', icon: Trash2 },
       ],
     },
@@ -168,27 +170,29 @@
           </div>
         </section>
       {/each}
-      <p class="ds-hint">{$t('device.displaySettings.hint')}</p>
     </div>
 
     <div class="ds-foot">
-      <button
-        class="btn ghost sm"
-        bind:this={showAllBtn}
-        type="button"
-        disabled={allVisible}
-        on:click={showAll}
-      >
-        {$t('device.displaySettings.showAll')}
-      </button>
-      <button
-        class="btn ghost sm"
-        type="button"
-        disabled={allHidden}
-        on:click={hideAll}
-      >
-        {$t('device.displaySettings.hideAll')}
-      </button>
+      <span class="ds-hint">{$t('device.displaySettings.hint')}</span>
+      <div class="ds-actions">
+        <button
+          class="btn ghost sm"
+          bind:this={showAllBtn}
+          type="button"
+          disabled={allVisible}
+          on:click={showAll}
+        >
+          {$t('device.displaySettings.showAll')}
+        </button>
+        <button
+          class="btn ghost sm"
+          type="button"
+          disabled={allHidden}
+          on:click={hideAll}
+        >
+          {$t('device.displaySettings.hideAll')}
+        </button>
+      </div>
     </div>
   </div>
 </div>

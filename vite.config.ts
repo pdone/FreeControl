@@ -19,9 +19,15 @@ export default defineConfig({
   // codegen 产物也当成入口扫描：它们引用的 Edge bundle 含 glob 动态 import
   // （`import(\`./json/i18n-ec/${t}/strings.json\`)`），esbuild 解析不到就整体报错。
   // 只保留真正的应用入口；harness 页单独打开时缺的依赖会按需优化。
-  optimizeDeps: { entries: ['index.html', 'test-harness.html'] },
+  optimizeDeps: { entries: ['index.html', 'controller.html', 'test-harness.html'] },
   build: {
     target: 'esnext',
+    rollupOptions: {
+      input: {
+        main: 'index.html',
+        controller: 'controller.html',
+      },
+    },
     // Tauri 从本地 tauri:// 读取资源，没有网络传输，500 kB 这个 Web 场景的默认阈值对桌面端
     // 没有参考意义：当前单 chunk ≈ 587 kB（gzip 168 kB），且内容（Svelte 运行时、按需 lucide
     // 图标、i18n、scrcpy 参数表）几乎全是首屏必需。拆包只会增加本地请求次数，收益为负。

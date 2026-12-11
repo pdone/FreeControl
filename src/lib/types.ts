@@ -310,7 +310,7 @@ export type UiScale = '100' | '115' | '130' | '150';
  */
 export type DeviceListDensity = 'detailed' | 'compact';
 
-/** 设备页七个入口的显隐标识（`ui.devicePageControls` 的键）。 */
+/** 设备页八个入口的显隐标识（`ui.devicePageControls` 的键）。 */
 export type DevicePageControlId =
   | 'connectAll'
   | 'disconnectAll'
@@ -318,6 +318,7 @@ export type DevicePageControlId =
   | 'displayMode'
   | 'appList'
   | 'params'
+  | 'controller'
   | 'delete';
 
 /**
@@ -334,7 +335,74 @@ export interface DevicePageControls {
   displayMode: boolean;
   appList: boolean;
   params: boolean;
+  controller: boolean;
   delete: boolean;
+}
+
+/** 悬浮控制器的稳定按钮标识。 */
+export type ControllerButtonId =
+  | 'home'
+  | 'back'
+  | 'menu'
+  | 'screenshot'
+  | 'volumeUp'
+  | 'volumeDown'
+  | 'mute'
+  | 'power'
+  | 'recents';
+
+/** 控制器吸附位置：左 / 右 / 下。 */
+export type ControllerDock = 'left' | 'right' | 'bottom';
+
+/**
+ * 悬浮控制器偏好（后端 `config::ControllerPrefs`）。
+ *
+ * `enabled` 的顺序就是面板按钮顺序，`disabled` 的顺序就是配置弹窗下半区的顺序；
+ * 后端与前端归一化都会补齐九个按钮、丢弃未知项。
+ */
+export interface ControllerPrefs {
+  autoShow: boolean;
+  dock: ControllerDock;
+  enabled: ControllerButtonId[];
+  disabled: ControllerButtonId[];
+}
+
+/** 设备卡控制器入口的可用性与目标状态。 */
+export interface DeviceControllerState {
+  deviceId: string;
+  /** 至少一条运行中的主屏会话。 */
+  available: boolean;
+  /** 设备卡切换的目标状态（自动显示或运行期覆盖）。 */
+  enabled: boolean;
+  reason?: 'virtual' | 'noSession';
+}
+
+export interface ControllerRuntimeState {
+  locked: boolean;
+  devices: DeviceControllerState[];
+}
+
+/** 控制器窗口读取自身会话身份。 */
+export interface ControllerSessionInfo {
+  sessionId: string;
+  visible: boolean;
+  /** 非 Windows：窗口需要前端拖动；Windows 由后端跟随，禁用拖动。 */
+  freeDrag: boolean;
+}
+
+/** 配置保存后广播给已打开控制器的摘要。 */
+export interface ControllerUpdate {
+  enabled: ControllerButtonId[];
+  disabled: ControllerButtonId[];
+  dock: ControllerDock;
+  uiScale: UiScale;
+  theme: 'system' | 'dark' | 'light';
+  accent: string;
+  language: LanguagePref;
+}
+
+export interface ScreenshotResult {
+  path: string;
 }
 
 /**
@@ -347,7 +415,7 @@ export interface DevicePageControls {
  * - `uiScale`：`100`（出厂默认）/ `115` / `130` / `150`，整体等比缩放；
  * - `deviceListDensity`：设备显示模式（存储键沿用旧名）：`detailed`（出厂默认，详细模式）
  *   / `compact`（简洁模式）；
- * - `devicePageControls`：设备页七个入口的显隐，出厂全部显示；
+ * - `devicePageControls`：设备页八个入口的显隐，出厂全部显示；
  * - `uiFont` / `codeFont`：界面字体与代码字体的族名；`null` 表示系统默认。
  *
  * 后端把未知语言、未知主题、非法主题色、未知缩放档位与非字符串字体字段一律退化为
@@ -461,6 +529,8 @@ export interface AppConfig {
   /** 访问密码与锁定时机；缺省表示未设置密码 + 从不锁定。 */
   access: AccessPrefs;
   externalControl: ExternalControlPrefs;
+  /** 悬浮控制器偏好；缺省或非法值时由后端按出厂默认补齐。 */
+  controller: ControllerPrefs;
   /**
    * 主窗口上次退出时的普通几何（物理像素）；后端拥有并维护，前端只读回显，
    * 保存配置时不参与合并。缺省表示尚无保存几何。

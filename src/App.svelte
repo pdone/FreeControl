@@ -14,6 +14,7 @@
   import UnverifiedConfirm from './components/UnverifiedConfirm.svelte';
   import AboutDialog from './components/AboutDialog.svelte';
   import TooltipLayer from './components/TooltipLayer.svelte';
+  import ToastLayer from './components/ToastLayer.svelte';
   import AccessLockOverlay from './components/AccessLockOverlay.svelte';
 
   // 6 个纯参数页（一个 key 对应一个分组、由 `ParamPage` 铺满）。
@@ -88,6 +89,7 @@
        影响 —— 侧边栏收起态的导航项提示正需要这一点（`.sidebar` 的 `overflow` 会把它裁掉）。
        层叠高于模态遮罩 `.overlay` 的 50，故「关于」弹窗打开时其控件的提示仍可见。 -->
   <TooltipLayer />
+  <ToastLayer />
 </div>
 
 <!-- 访问密码锁定遮罩（spec `app-access-lock`）：挂在应用级，层叠高于提示层与所有弹窗遮罩。 -->

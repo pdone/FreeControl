@@ -19,7 +19,7 @@
 
 use crate::AppState;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -463,6 +463,8 @@ pub struct DevicePageControls {
     #[serde(default = "default_true")]
     pub params: bool,
     #[serde(default = "default_true")]
+    pub controller: bool,
+    #[serde(default = "default_true")]
     pub delete: bool,
 }
 
@@ -479,7 +481,145 @@ impl Default for DevicePageControls {
             display_mode: true,
             app_list: true,
             params: true,
+            controller: true,
             delete: true,
+        }
+    }
+}
+
+/// 控制器按钮的稳定标识（顺序即弹窗与面板的出厂顺序）。
+pub const CONTROLLER_BUTTON_IDS: [&str; 9] = [
+    "home",
+    "back",
+    "menu",
+    "screenshot",
+    "volumeUp",
+    "volumeDown",
+    "mute",
+    "power",
+    "recents",
+];
+
+pub const CONTROLLER_DOCK_LEFT: &str = "left";
+pub const CONTROLLER_DOCK_RIGHT: &str = "right";
+pub const CONTROLLER_DOCK_BOTTOM: &str = "bottom";
+
+/// 悬浮控制器偏好（`controller` 段）。
+///
+/// `enabled` 的顺序就是面板按钮顺序，`disabled` 的顺序就是配置弹窗下半区的顺序。
+/// 两者合起来应覆盖 [`CONTROLLER_BUTTON_IDS`]；归一化会补齐缺失项。
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ControllerPrefs {
+    /// 连接后是否自动显示控制器；出厂关闭。
+    #[serde(default, deserialize_with = "deserialize_lossy_bool")]
+    pub auto_show: bool,
+    /// 吸附位置："left" | "right" | "bottom"；出厂左。
+    #[serde(
+        default = "default_controller_dock",
+        deserialize_with = "deserialize_controller_dock"
+    )]
+    pub dock: String,
+    /// 已启用按钮（有顺序，决定面板顺序）。
+    #[serde(
+        default = "default_controller_enabled",
+        deserialize_with = "deserialize_controller_buttons"
+    )]
+    pub enabled: Vec<String>,
+    /// 未启用按钮（有顺序，决定配置弹窗下方顺序）。
+    #[serde(
+        default = "default_controller_disabled",
+        deserialize_with = "deserialize_controller_buttons"
+    )]
+    pub disabled: Vec<String>,
+}
+
+fn default_controller_dock() -> String {
+    CONTROLLER_DOCK_LEFT.to_string()
+}
+
+fn default_controller_enabled() -> Vec<String> {
+    CONTROLLER_BUTTON_IDS[..8]
+        .iter()
+        .map(|id| id.to_string())
+        .collect()
+}
+
+fn default_controller_disabled() -> Vec<String> {
+    vec!["recents".to_string()]
+}
+
+/// 吸附位置的宽容反序列化：只接受字符串，其它结构按出厂左处理。
+fn deserialize_controller_dock<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(match raw {
+        Some(serde_json::Value::String(dock)) => dock,
+        _ => default_controller_dock(),
+    })
+}
+
+/// 按钮列表的宽容反序列化：只保留字符串项；整段非法时返回空数组，
+/// 由 [`ControllerPrefs::normalize`] 按目录补齐。
+fn deserialize_controller_buttons<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(match raw {
+        Some(serde_json::Value::Array(items)) => items
+            .into_iter()
+            .filter_map(|item| match item {
+                serde_json::Value::String(id) => Some(id),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    })
+}
+
+impl Default for ControllerPrefs {
+    fn default() -> Self {
+        ControllerPrefs {
+            auto_show: false,
+            dock: default_controller_dock(),
+            enabled: default_controller_enabled(),
+            disabled: default_controller_disabled(),
+        }
+    }
+}
+
+impl ControllerPrefs {
+    /// 加载 / 合并前归一化：未知按钮丢弃、重复去重、启用为空回退第一代八键、
+    /// 缺失的已知按钮补进未启用区、非法吸附位置回退左。
+    pub fn normalize(&mut self) {
+        if !matches!(
+            self.dock.as_str(),
+            CONTROLLER_DOCK_LEFT | CONTROLLER_DOCK_RIGHT | CONTROLLER_DOCK_BOTTOM
+        ) {
+            self.dock = default_controller_dock();
+        }
+
+        let mut seen: HashSet<String> = HashSet::new();
+        self.enabled.retain(|id| {
+            CONTROLLER_BUTTON_IDS.contains(&id.as_str()) && seen.insert(id.clone())
+        });
+        if self.enabled.is_empty() {
+            self.enabled = default_controller_enabled();
+            seen = self.enabled.iter().cloned().collect();
+        }
+
+        self.disabled.retain(|id| {
+            CONTROLLER_BUTTON_IDS.contains(&id.as_str())
+                && !seen.contains(id)
+                && seen.insert(id.clone())
+        });
+        for id in CONTROLLER_BUTTON_IDS {
+            if seen.insert(id.to_string()) {
+                self.disabled.push(id.to_string());
+            }
         }
     }
 }
@@ -573,6 +713,7 @@ where
         out.display_mode = read("displayMode");
         out.app_list = read("appList");
         out.params = read("params");
+        out.controller = read("controller");
         out.delete = read("delete");
     }
     Ok(out)
@@ -1014,6 +1155,9 @@ pub struct AppConfig {
     /// 外部控制偏好。缺字段或非法值时默认关闭。
     #[serde(default)]
     pub external_control: ExternalControl,
+    /// 悬浮控制器偏好。缺字段或非法值时按出厂默认处理。
+    #[serde(default)]
+    pub controller: ControllerPrefs,
     /// 主窗口上次退出时的普通几何。缺字段时按「无保存几何」处理，首次启动仍用默认尺寸。
     #[serde(default)]
     pub window: Option<WindowGeometry>,
@@ -1045,6 +1189,7 @@ impl AppConfig {
             tray: TrayPrefs::default(),
             access: Access::default(),
             external_control: ExternalControl::default(),
+            controller: ControllerPrefs::default(),
             window: None,
         }
     }
@@ -1251,6 +1396,8 @@ pub fn load_config_from(path: &Path) -> Result<AppConfig, String> {
     cfg.tray.normalize();
     // 访问密码归一化：未知时机退从不；哈希与盐缺一即整对清空。
     cfg.access.normalize();
+    // 控制器偏好归一化：按钮目录补齐、未知项丢弃、吸附位置回退左。
+    cfg.controller.normalize();
     // 设备排序偏好归一化：旧配置没有该段时按手动 + 登记顺序补齐。
     cfg.device_list.normalize(&cfg.devices);
     // 应用参数归一化：坏条目与空条目按「未设置」处理。
@@ -1452,6 +1599,9 @@ fn merge_frontend_config(latest: &AppConfig, mut incoming: AppConfig) -> AppConf
     let last_port = merged.external_control.last_port;
     merged.external_control = incoming.external_control;
     merged.external_control.last_port = last_port;
+    // 控制器偏好由前端拥有：整段取前端副本，落盘前再归一化一次。
+    incoming.controller.normalize();
+    merged.controller = incoming.controller;
     merged
 }
 
@@ -1491,6 +1641,9 @@ pub fn save_config(
     let _ = tauri::async_runtime::spawn(async move {
         runtime.reconcile(fuyu_enabled).await;
     });
+    // 控制器偏好可能变化（自动显示 / 吸附位置 / 按钮顺序），按新配置收敛窗口。
+    // `save_config` 是同步命令，跑在主线程；窗口创建必须让到事件循环之外。
+    crate::controller::request_reconcile(&app);
     Ok(())
 }
 
@@ -2969,6 +3122,86 @@ mod tests {
         assert!(raw.contains("\"lastPort\": 54321"));
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn controller_defaults_lossy_and_normalized() {
+        let dir = unique_temp_dir("controller-defaults");
+        fs::create_dir_all(&dir).unwrap();
+        let path = config_path_in(&dir);
+
+        fs::write(&path, r#"{"devices":[]}"#).unwrap();
+        let defaults = load_config_from(&path).unwrap();
+        assert!(!defaults.controller.auto_show);
+        assert_eq!(defaults.controller.dock, CONTROLLER_DOCK_LEFT);
+        assert_eq!(defaults.controller.enabled.len(), 8);
+        assert_eq!(defaults.controller.disabled, vec!["recents".to_string()]);
+
+        fs::write(
+            &path,
+            r#"{"devices":[],"controller":{"autoShow":"yes","dock":"top","enabled":["home","home","nope"],"disabled":["home","back","recents","recents"]}}"#,
+        )
+        .unwrap();
+        let lossy = load_config_from(&path).unwrap();
+        assert!(!lossy.controller.auto_show);
+        assert_eq!(lossy.controller.dock, CONTROLLER_DOCK_LEFT);
+        assert_eq!(lossy.controller.enabled, vec!["home".to_string()]);
+        assert_eq!(
+            lossy.controller.disabled,
+            vec![
+                "back".to_string(),
+                "recents".to_string(),
+                "menu".to_string(),
+                "screenshot".to_string(),
+                "volumeUp".to_string(),
+                "volumeDown".to_string(),
+                "mute".to_string(),
+                "power".to_string(),
+            ]
+        );
+
+        let mut prefs = ControllerPrefs {
+            auto_show: true,
+            dock: CONTROLLER_DOCK_BOTTOM.to_string(),
+            enabled: vec!["nope".to_string()],
+            disabled: vec!["recents".to_string()],
+        };
+        prefs.normalize();
+        assert_eq!(prefs.enabled.len(), 8);
+        assert_eq!(prefs.disabled, vec!["recents".to_string()]);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn merge_takes_frontend_controller_prefs() {
+        let mut latest = AppConfig::fresh();
+        latest.controller.dock = CONTROLLER_DOCK_LEFT.to_string();
+        let mut incoming = AppConfig::fresh();
+        incoming.controller.auto_show = true;
+        incoming.controller.dock = CONTROLLER_DOCK_RIGHT.to_string();
+        incoming.controller.enabled = vec!["back".to_string(), "home".to_string()];
+        incoming.controller.disabled = vec!["recents".to_string()];
+
+        let merged = merge_frontend_config(&latest, incoming);
+        assert!(merged.controller.auto_show);
+        assert_eq!(merged.controller.dock, CONTROLLER_DOCK_RIGHT);
+        assert_eq!(
+            merged.controller.enabled,
+            vec!["back".to_string(), "home".to_string()]
+        );
+        assert_eq!(
+            merged.controller.disabled,
+            vec![
+                "recents".to_string(),
+                "menu".to_string(),
+                "screenshot".to_string(),
+                "volumeUp".to_string(),
+                "volumeDown".to_string(),
+                "mute".to_string(),
+                "power".to_string(),
+            ]
+        );
     }
 
     #[test]

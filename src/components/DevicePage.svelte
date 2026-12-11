@@ -33,6 +33,9 @@
     sessionNotice,
     selectedSessionId,
     revealSessionOutput,
+    controllerRuntime,
+    toggleDeviceController,
+    pushToast,
     connectDevice,
     disconnectDevice,
     connectAll,
@@ -83,6 +86,7 @@
     LayoutGrid,
     StretchHorizontal,
     Settings2,
+    Gamepad2,
   } from 'lucide-svelte';
 
   // ── 显示模式（spec「设备显示模式」）──
@@ -92,6 +96,10 @@
 
   // 设备页入口显隐：模板直接读对象字段，避免把 store 读取藏进函数体导致 Svelte 不重算。
   $: visibleControls = resolveDevicePageControls($config?.ui?.devicePageControls);
+  // 控制器运行期状态：设备卡入口的可用性与开关态。
+  $: controllerStates = new Map(
+    ($controllerRuntime?.devices ?? []).map((entry) => [entry.deviceId, entry]),
+  );
 
   function setDensity(next: DeviceListDensity): void {
     if (next === density || densityLocked) return;
@@ -225,6 +233,13 @@
     }
     if (s === 'offline') return 'device.appListBlockedOffline';
     return 'device.appListBlockedChecking';
+  }
+
+  /** 设备卡控制器切换：显示 / 隐藏该设备主屏会话的悬浮控制器。 */
+  function onToggleController(d: Device): void {
+    void toggleDeviceController(d.id).catch((e) =>
+      pushToast('error', errorTextOf(e, $t)),
+    );
   }
 
   function openAppList(id: string): void {
@@ -1330,6 +1345,33 @@
                   <SlidersHorizontal /> {$t('device.params')}
                 </button>
               {/if}
+            {/if}
+            {#if visibleControls.controller}
+              {@const ctl = controllerStates.get(d.id)}
+              <span
+                class="tip-host"
+                use:tip={!ctl?.available
+                  ? $t(
+                      ctl?.reason === 'virtual'
+                        ? 'device.controllerBlockedVirtual'
+                        : 'device.controllerBlockedNoSession',
+                    )
+                  : ctl.enabled
+                    ? $t('device.controllerHideTip')
+                    : $t('device.controllerShowTip')}
+              >
+                <button
+                  class="btn sm ghost"
+                  class:controller-on={ctl?.enabled}
+                  aria-label={$t('device.controller')}
+                  aria-pressed={ctl?.enabled ?? false}
+                  disabled={!ctl?.available}
+                  on:click|stopPropagation={() => onToggleController(d)}
+                >
+                  <Gamepad2 />
+                  {#if !compactView}{$t('device.controller')}{/if}
+                </button>
+              </span>
             {/if}
             {#if visibleControls.delete}
               {#if compactView}

@@ -103,6 +103,14 @@ pub mod codes {
     pub const SESSION_WINDOW_ARRANGEMENT_DEGRADED: &str = "session.windowArrangementDegraded";
     pub const SESSION_TIME_SAVE_FAILED: &str = "session.timeSaveFailed";
 
+    pub const CONTROLLER_SESSION_NOT_FOUND: &str = "controller.sessionNotFound";
+    pub const CONTROLLER_SESSION_NOT_RUNNING: &str = "controller.sessionNotRunning";
+    pub const CONTROLLER_VIRTUAL_UNSUPPORTED: &str = "controller.virtualUnsupported";
+    pub const CONTROLLER_BUTTON_UNKNOWN: &str = "controller.buttonUnknown";
+    pub const CONTROLLER_ACTION_FAILED: &str = "controller.actionFailed";
+    pub const CONTROLLER_SCREENSHOT_SAVED: &str = "controller.screenshotSaved";
+    pub const CONTROLLER_SCREENSHOT_FAILED: &str = "controller.screenshotFailed";
+
     pub const APPS_LIST_FAILED: &str = "apps.listFailed";
     pub const APPS_UNSUPPORTED_VERSION: &str = "apps.unsupportedVersion";
     pub const APPS_PACKAGE_INVALID: &str = "apps.packageInvalid";

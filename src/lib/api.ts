@@ -8,6 +8,8 @@ import type {
   CompatStatus,
   ConnectRequest,
   ConnectResult,
+  ControllerRuntimeState,
+  ControllerSessionInfo,
   Device,
   DeviceListSnapshot,
   DeviceStatusPayload,
@@ -21,6 +23,7 @@ import type {
   PairRequest,
   PairingTarget,
   ProxyList,
+  ScreenshotResult,
   SessionInfo,
   SystemFont,
   UpdateInfo,
@@ -259,6 +262,26 @@ export const setTrayHidden = (hidden: boolean): Promise<void> =>
 export const markAppExiting = (): Promise<void> => invoke('mark_app_exiting');
 /** 托盘「退出」请求（后端发出，前端复用同一次落盘与退出分支）。 */
 export const EVENT_TRAY_QUIT = 'tray-quit-requested';
+
+// ── 悬浮控制器（floating-controller）──
+
+export const EVENT_CONTROLLER_STATE = 'controller-state';
+export const EVENT_CONTROLLER_UPDATE = 'controller:update';
+export const EVENT_CONTROLLER_NOTICE = 'controller-notice';
+
+export const getControllerState = (): Promise<ControllerRuntimeState> =>
+  invoke('controller_get_state');
+export const toggleDeviceController = (deviceId: string): Promise<ControllerRuntimeState> =>
+  invoke('controller_toggle_device', { deviceId });
+export const setControllerLocked = (locked: boolean): Promise<ControllerRuntimeState> =>
+  invoke('controller_set_locked', { locked });
+export const controllerSelfSession = (): Promise<ControllerSessionInfo | null> =>
+  invoke('controller_self_session');
+export const controllerPainted = (): Promise<void> => invoke('controller_painted');
+export const controllerKey = (sessionId: string, buttonId: string): Promise<void> =>
+  invoke('controller_key', { sessionId, buttonId });
+export const controllerScreenshot = (sessionId: string): Promise<ScreenshotResult> =>
+  invoke('controller_screenshot', { sessionId });
 
 export const EVENT_LOCAL_CONTROL_STATUS = 'local-control-status';
 export const getLocalControlStatus = (): Promise<LocalControlRuntimeStatus> =>

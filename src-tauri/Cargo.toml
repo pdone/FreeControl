@@ -61,6 +61,7 @@ tar = "0.4"
 # 与 WebView2 的字体集合同源，且不把 windows crate 的 DirectWrite 绑定编进产物。
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
+    "Win32_Graphics_Gdi",
     "Win32_UI_WindowsAndMessaging",
     "Win32_UI_Shell",
     "Win32_System_Com",

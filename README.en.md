@@ -39,6 +39,7 @@ FreeControl is a graphical shell around [scrcpy](https://github.com/Genymobile/s
   - **App list**: read the launchable apps on the device, search, pin and sort them, then open one on the current mirror or in a new window
   - **Parameter panels**: the common options of six groups as controls, each mapped to its scrcpy long option name, with a "?" detail on every field
   - **Device parameters**: a device's own parameter set, taking priority over global parameters, switched on or off as a whole
+  - **Floating controller**: a configurable quick-button strip per main-display session, with Home, Back, Menu, Screenshot, volume, mute and power by default; it docks to the mirror window on Windows and floats freely elsewhere, with buttons and dock side configured in Settings
   - **Command preview**: the exact command about to run, shown at the bottom and copyable
 - **Runtime & maintenance**
   - **Runtime**: scrcpy and adb fetched on demand, channels tried in order and downloads verified against the official checksums
