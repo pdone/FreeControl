@@ -436,16 +436,58 @@ pub const UI_SCALE_150: &str = "150";
 /// 出厂默认界面缩放：100%，即不缩放（与引入该设置之前的呈现逐像素一致）。
 pub const DEFAULT_UI_SCALE: &str = UI_SCALE_100;
 
-/// 设备列表显示密度取值（自描述字符串）。
+/// 设备显示模式取值（自描述字符串；存储键沿用旧名 `device_list_density`）。
 pub const DEVICE_DENSITY_DETAILED: &str = "detailed";
 pub const DEVICE_DENSITY_COMPACT: &str = "compact";
 
-/// 出厂默认设备列表密度：详细（与引入该设置之前的呈现一致）。
+/// 出厂默认设备显示模式：详细模式（与引入该设置之前的呈现一致）。
 pub const DEFAULT_DEVICE_DENSITY: &str = DEVICE_DENSITY_DETAILED;
 
-/// 外观设置（`ui` 段）：界面语言、主题模式、主题色、界面缩放、设备列表密度与两个字体字段。
+/// 设备页七个入口的显隐偏好（`ui.devicePageControls`）。
 ///
-/// 七者都是**用户偏好**，与 scrcpy 参数无关，故不落在 `defaults.*`；后端只做透明存取与降级，
+/// 全部为正向布尔：`true` 表示显示，出厂全部显示。未知键忽略，坏项按显示处理
+/// —— 与 [`Ui`] 的「手工改错一个字段不该让界面变脸」同一口径。
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DevicePageControls {
+    #[serde(default = "default_true")]
+    pub connect_all: bool,
+    #[serde(default = "default_true")]
+    pub disconnect_all: bool,
+    #[serde(default = "default_true")]
+    pub sort: bool,
+    #[serde(default = "default_true")]
+    pub display_mode: bool,
+    #[serde(default = "default_true")]
+    pub app_list: bool,
+    #[serde(default = "default_true")]
+    pub params: bool,
+    #[serde(default = "default_true")]
+    pub delete: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+impl Default for DevicePageControls {
+    fn default() -> Self {
+        DevicePageControls {
+            connect_all: true,
+            disconnect_all: true,
+            sort: true,
+            display_mode: true,
+            app_list: true,
+            params: true,
+            delete: true,
+        }
+    }
+}
+
+/// 外观设置（`ui` 段）：界面语言、主题模式、主题色、界面缩放、
+/// 设备显示模式（存储键沿用 `device_list_density`）、设备页入口显隐与两个字体字段。
+///
+/// 这些字段都是**用户偏好**，与 scrcpy 参数无关，故不落在 `defaults.*`；后端只做透明存取与降级，
 /// 取值模型与生效方式归前端所有（与 8 组默认参数的分工一致）。
 ///
 /// - `language`：`system` / `zh` / `en`；
@@ -453,6 +495,7 @@ pub const DEFAULT_DEVICE_DENSITY: &str = DEVICE_DENSITY_DETAILED;
 /// - `accent`：`#RRGGBB`（前端把自定义 RGB 归一化成这一形状后再存，大小写不敏感）；
 /// - `ui_scale`：`100` / `115` / `130` / `150`（整体缩放百分比；生效方式是前端的 WebView
 ///   缩放因子，后端不参与渲染，只存取与降级）；
+/// - `device_page_controls`：设备页七个入口的显隐（`true` = 显示），出厂全部显示；
 /// - `ui_font` / `code_font`：界面字体与代码字体的族名；`None` / 空值表示系统默认。
 ///
 /// 未知取值一律退化为出厂默认 —— 与保留策略同一条哲学：手工改错一个字段不该让界面
@@ -472,9 +515,13 @@ pub struct Ui {
     /// 界面缩放百分比："100" | "115" | "130" | "150"
     #[serde(default = "default_ui_scale")]
     pub ui_scale: String,
-    /// 设备列表显示密度："detailed" | "compact"
+    /// 设备显示模式（存储键沿用 `device_list_density`）："detailed" | "compact"；
+    /// 界面分别称「详细模式」/「简洁模式」。
     #[serde(default = "default_device_list_density")]
     pub device_list_density: String,
+    /// 设备页入口显隐；缺字段、坏项或整段非法一律按显示处理。
+    #[serde(default, deserialize_with = "deserialize_device_page_controls")]
+    pub device_page_controls: DevicePageControls,
     /// 界面字体族名；`None` 表示系统默认。
     ///
     /// 宽容读取：非字符串结构按 `None` 处理，避免手工改坏一个字段就让整份配置读不出来。
@@ -505,6 +552,32 @@ fn default_device_list_density() -> String {
     DEFAULT_DEVICE_DENSITY.to_string()
 }
 
+/// 设备页入口显隐的宽容反序列化：整段非对象按全显示；逐项只接受布尔，
+/// 缺键、非布尔与未知键都退化为该项的出厂值 `true`，不影响其它配置字段。
+fn deserialize_device_page_controls<'de, D>(
+    deserializer: D,
+) -> Result<DevicePageControls, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = serde_json::Value::deserialize(deserializer)?;
+    let mut out = DevicePageControls::default();
+    if let serde_json::Value::Object(map) = raw {
+        let read = |key: &str| match map.get(key) {
+            Some(serde_json::Value::Bool(value)) => *value,
+            _ => true,
+        };
+        out.connect_all = read("connectAll");
+        out.disconnect_all = read("disconnectAll");
+        out.sort = read("sort");
+        out.display_mode = read("displayMode");
+        out.app_list = read("appList");
+        out.params = read("params");
+        out.delete = read("delete");
+    }
+    Ok(out)
+}
+
 impl Default for Ui {
     fn default() -> Self {
         Ui {
@@ -513,6 +586,7 @@ impl Default for Ui {
             accent: default_accent(),
             ui_scale: default_ui_scale(),
             device_list_density: default_device_list_density(),
+            device_page_controls: DevicePageControls::default(),
             ui_font: None,
             code_font: None,
         }
@@ -523,7 +597,8 @@ impl Ui {
     /// 加载时归一化：未知语言退 `system`、未知主题退 `system`、非法主题色退默认；
     /// 合法主题色统一成小写，避免同一颜色因大小写不同被判成「不是预设」；
     /// 界面缩放不属于四档时退 `100`（不缩放）；
-    /// 设备列表密度不属于两档时退 `detailed`；
+    /// 设备显示模式不属于两档时退 `detailed`；
+    /// 设备页入口显隐已由反序列化器逐项兜底，不在此重复归一化；
     /// 两个字体字段去首尾空白，空值与含控制字符的取值按系统默认处理。
     pub fn normalize(&mut self) {
         if !matches!(
@@ -1740,6 +1815,7 @@ mod tests {
             accent: DEFAULT_ACCENT.to_string(),
             ui_scale: DEFAULT_UI_SCALE.to_string(),
             device_list_density: DEFAULT_DEVICE_DENSITY.to_string(),
+            device_page_controls: DevicePageControls::default(),
             ui_font: Some("阿里\n巴巴".to_string()),
             code_font: Some("  Cascadia Mono  ".to_string()),
         };
@@ -1757,6 +1833,7 @@ mod tests {
             accent: DEFAULT_ACCENT.to_string(),
             ui_scale: DEFAULT_UI_SCALE.to_string(),
             device_list_density: DEFAULT_DEVICE_DENSITY.to_string(),
+            device_page_controls: DevicePageControls::default(),
             ui_font: Some("已卸载的字体".to_string()),
             code_font: Some("Arial".to_string()),
         };
@@ -1774,6 +1851,7 @@ mod tests {
             accent: "#3B82F6".to_string(),
             ui_scale: DEFAULT_UI_SCALE.to_string(),
             device_list_density: DEFAULT_DEVICE_DENSITY.to_string(),
+            device_page_controls: DevicePageControls::default(),
             ui_font: None,
             code_font: None,
         };
@@ -1789,6 +1867,7 @@ mod tests {
                 accent: bad.to_string(),
                 ui_scale: DEFAULT_UI_SCALE.to_string(),
                 device_list_density: DEFAULT_DEVICE_DENSITY.to_string(),
+            device_page_controls: DevicePageControls::default(),
                 ui_font: None,
                 code_font: None,
             };
@@ -1805,6 +1884,7 @@ mod tests {
             accent: DEFAULT_ACCENT.to_string(),
             ui_scale: DEFAULT_UI_SCALE.to_string(),
             device_list_density: DEFAULT_DEVICE_DENSITY.to_string(),
+            device_page_controls: DevicePageControls::default(),
             ui_font: None,
             code_font: None,
         };
@@ -1834,6 +1914,57 @@ mod tests {
         ui.device_list_density = DEVICE_DENSITY_COMPACT.to_string();
         ui.normalize();
         assert_eq!(ui.device_list_density, DEVICE_DENSITY_COMPACT);
+    }
+
+    #[test]
+    fn ui_device_page_controls_default_to_shown_and_tolerate_bad_values() {
+        // 缺字段：全显示。
+        let ui: Ui = serde_json::from_str("{}").unwrap();
+        assert_eq!(ui.device_page_controls, DevicePageControls::default());
+
+        // 部分字段：只读取布尔，缺键按显示。
+        let ui: Ui = serde_json::from_str(
+            r#"{"devicePageControls":{"connectAll":false,"sort":false,"delete":true}}"#,
+        )
+        .unwrap();
+        assert!(!ui.device_page_controls.connect_all);
+        assert!(!ui.device_page_controls.sort);
+        assert!(ui.device_page_controls.delete);
+        assert!(ui.device_page_controls.disconnect_all);
+        assert!(ui.device_page_controls.display_mode);
+        assert!(ui.device_page_controls.app_list);
+        assert!(ui.device_page_controls.params);
+
+        // 整段非对象：全显示。
+        let ui: Ui = serde_json::from_str(r#"{"devicePageControls":"hidden"}"#).unwrap();
+        assert_eq!(ui.device_page_controls, DevicePageControls::default());
+
+        // 单项非布尔：该项按显示，其余合法项照常读取。
+        let ui: Ui = serde_json::from_str(
+            r#"{"devicePageControls":{"delete":"no","displayMode":null,"appList":0,"params":false}}"#,
+        )
+        .unwrap();
+        assert!(!ui.device_page_controls.params);
+        assert!(ui.device_page_controls.delete);
+        assert!(ui.device_page_controls.display_mode);
+        assert!(ui.device_page_controls.app_list);
+
+        // 未知键忽略。
+        let ui: Ui =
+            serde_json::from_str(r#"{"devicePageControls":{"unknown":false,"params":false}}"#)
+                .unwrap();
+        assert!(!ui.device_page_controls.params);
+        assert!(ui.device_page_controls.connect_all);
+
+        // 序列化键名为 camelCase，可往返。
+        let mut controls = DevicePageControls::default();
+        controls.params = false;
+        let json = serde_json::to_value(controls).unwrap();
+        assert_eq!(json["params"].as_bool(), Some(false));
+        assert!(json.get("appList").is_some());
+        assert!(json.get("app_list").is_none());
+        let back: DevicePageControls = serde_json::from_value(json).unwrap();
+        assert_eq!(back, controls);
     }
 
     // ── 更新检查偏好（add-app-self-update tasks 8.5）────────────

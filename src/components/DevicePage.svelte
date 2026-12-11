@@ -1,7 +1,8 @@
 <script lang="ts">
   // 设备页（design D11）：设备管理 + 连接管理合并为一张卡片
   // —— 别名 / 连接标识 / 实时状态 / 连接断开 / 删除全部落在同一张卡片上，不拆成两页。
-  // 工具栏固定为「添加设备 / 全部连接 / 全部断开」，**不设「全选」**。
+  // 工具栏主体为「添加设备 / 全部连接 / 全部断开」；批量、排序、显示模式与卡片入口可由
+  // 显示设置隐藏，纯图标齿轮常显。**不设「全选」**。
   //
   // 实时状态（tasks 6.3 / 6.4）一律取后端下发的 `deviceStatus`：前端不探测 adb、不自己
   // 判定「谁在用这台设备」。页内不回显汇总计数 —— 三项计数只由顶部栏的设备概况指示展示
@@ -53,7 +54,9 @@
   import DeviceSortSelect from './DeviceSortSelect.svelte';
   import DeviceIssueBadge from './DeviceIssueBadge.svelte';
   import AppListDialog from './AppListDialog.svelte';
+  import DeviceDisplaySettingsDialog from './DeviceDisplaySettingsDialog.svelte';
   import { moveToIndex, sameOrder, flippedDirection } from '../lib/deviceSort';
+  import { resolveDevicePageControls } from '../lib/devicePageControls';
   import { segSlide } from '../lib/segSlide';
   import type {
     ConnectResult,
@@ -79,12 +82,16 @@
     LayoutList,
     LayoutGrid,
     StretchHorizontal,
+    Settings2,
   } from 'lucide-svelte';
 
-  // ── 列表密度（spec「设备列表显示密度」）──
-  // 密度属于外观偏好，不进入设备域快照；工具栏与卡片都只读它。
+  // ── 显示模式（spec「设备显示模式」）──
+  // 显示模式属于外观偏好，不进入设备域快照；工具栏与卡片都只读它。
   $: density = ($config?.ui.deviceListDensity ?? 'detailed') as DeviceListDensity;
   $: compactView = density === 'compact';
+
+  // 设备页入口显隐：模板直接读对象字段，避免把 store 读取藏进函数体导致 Svelte 不重算。
+  $: visibleControls = resolveDevicePageControls($config?.ui?.devicePageControls);
 
   function setDensity(next: DeviceListDensity): void {
     if (next === density || densityLocked) return;
@@ -190,6 +197,16 @@
 
   // ── 应用列表（app-list-launch）──
   let appListDeviceId: string | null = null;
+
+  // ── 显示设置（spec「设备页显示设置入口与弹窗」）──
+  let displaySettingsOpen = false;
+  let displaySettingsBtn: HTMLButtonElement;
+
+  async function closeDisplaySettings(): Promise<void> {
+    displaySettingsOpen = false;
+    await tick();
+    displaySettingsBtn?.focus();
+  }
 
   // `env` 由调用处显式传入：`{@const}` 只追踪表达式里出现的变量，函数体里读 `$envStatus`
   // 不会让卡片在环境就绪后重算，按钮会一直停在创建时的灰态。
@@ -968,52 +985,72 @@
 
 <div class="dev-toolbar">
   <button class="btn sm primary" on:click={openAdd}><Plus /> {$t('device.add')}</button>
-  <span class="tip-host" use:tip={$t('device.connectAllTip')}>
+  {#if visibleControls.connectAll}
+    <span class="tip-host" use:tip={$t('device.connectAllTip')}>
+      <button
+        class="btn sm"
+        on:click={onConnectAll}
+        disabled={toolBusy || connectableCount === 0}
+      >
+        <Zap /> {$t('device.connectAll')}{toolBusy ? '…' : ''}
+      </button>
+    </span>
+  {/if}
+  {#if visibleControls.disconnectAll}
+    <span class="tip-host" use:tip={$t('device.disconnectAllTip')}>
+      <button class="btn sm" on:click={onDisconnectAll} disabled={toolBusy || runningCount === 0}>
+        <ZapOff /> {$t('device.disconnectAll')}
+      </button>
+    </span>
+  {/if}
+  {#if visibleControls.sort}
+    <DeviceSortSelect
+      value={$sortMode}
+      options={sortOptions}
+      label={$t('device.sort.aria')}
+      disabled={sortLocked || editingId !== null}
+      on:change={onSortModeChange}
+      on:toggle={onSortDirectionToggle}
+    />
+  {/if}
+  {#if visibleControls.displayMode}
+    <div class="seg dev-density" role="group" aria-label={$t('device.density.label')} use:segSlide>
+      <button
+        type="button"
+        class:active={density === 'detailed'}
+        aria-pressed={density === 'detailed'}
+        aria-label={$t('device.density.detailed')}
+        disabled={densityLocked}
+        use:tip={$t('device.density.detailedTip')}
+        on:click={() => setDensity('detailed')}
+      >
+        <LayoutList />
+      </button>
+      <button
+        type="button"
+        class:active={density === 'compact'}
+        aria-pressed={density === 'compact'}
+        aria-label={$t('device.density.compact')}
+        disabled={densityLocked}
+        use:tip={$t('device.density.compactTip')}
+        on:click={() => setDensity('compact')}
+      >
+        <StretchHorizontal />
+      </button>
+    </div>
+  {/if}
+  <span class="tip-host" use:tip={$t('device.displaySettings')}>
     <button
-      class="btn sm"
-      on:click={onConnectAll}
-      disabled={toolBusy || connectableCount === 0}
+      class="dev-display-settings"
+      bind:this={displaySettingsBtn}
+      type="button"
+      aria-label={$t('device.displaySettings')}
+      disabled={densityLocked}
+      on:click={() => (displaySettingsOpen = true)}
     >
-      <Zap /> {$t('device.connectAll')}{toolBusy ? '…' : ''}
+      <Settings2 />
     </button>
   </span>
-  <span class="tip-host" use:tip={$t('device.disconnectAllTip')}>
-    <button class="btn sm" on:click={onDisconnectAll} disabled={toolBusy || runningCount === 0}>
-      <ZapOff /> {$t('device.disconnectAll')}
-    </button>
-  </span>
-  <DeviceSortSelect
-    value={$sortMode}
-    options={sortOptions}
-    label={$t('device.sort.aria')}
-    disabled={sortLocked || editingId !== null}
-    on:change={onSortModeChange}
-    on:toggle={onSortDirectionToggle}
-  />
-  <div class="seg dev-density" role="group" aria-label={$t('device.density.label')} use:segSlide>
-    <button
-      type="button"
-      class:active={density === 'detailed'}
-      aria-pressed={density === 'detailed'}
-      aria-label={$t('device.density.detailed')}
-      disabled={densityLocked}
-      use:tip={$t('device.density.detailedTip')}
-      on:click={() => setDensity('detailed')}
-    >
-      <LayoutList />
-    </button>
-    <button
-      type="button"
-      class:active={density === 'compact'}
-      aria-pressed={density === 'compact'}
-      aria-label={$t('device.density.compact')}
-      disabled={densityLocked}
-      use:tip={$t('device.density.compactTip')}
-      on:click={() => setDensity('compact')}
-    >
-      <StretchHorizontal />
-    </button>
-  </div>
   <div class="spacer"></div>
   {#if summary}
     <span class="status-text" use:tip={statusError || null}>{summary}</span>
@@ -1213,79 +1250,106 @@
               <span class="tip-host" use:tip={connectHint(d, s, $t)}>
                 <button
                   class="btn sm"
+                  aria-label={compactView
+                    ? $t(busy[d.id] ? 'device.disconnecting' : 'device.disconnect')
+                    : undefined}
                   disabled={busy[d.id]}
                   on:click|stopPropagation={() => onDisconnect(d)}
                 >
-                  <ZapOff /> {busy[d.id] ? $t('device.disconnecting') : $t('device.disconnect')}
+                  <ZapOff />
+                  {#if !compactView}
+                    {busy[d.id] ? $t('device.disconnecting') : $t('device.disconnect')}
+                  {/if}
                 </button>
               </span>
             {:else}
               <span class="tip-host" use:tip={connectHint(d, s, $t)}>
                 <button
                   class="btn sm primary"
+                  aria-label={compactView
+                    ? $t(busy[d.id] ? 'device.connecting' : 'device.connect')
+                    : undefined}
                   disabled={!canConnect(d, s) || busy[d.id]}
                   on:click|stopPropagation={() => onConnect(d)}
                 >
-                  <Zap /> {busy[d.id] ? $t('device.connecting') : $t('device.connect')}
+                  <Zap />
+                  {#if !compactView}
+                    {busy[d.id] ? $t('device.connecting') : $t('device.connect')}
+                  {/if}
                 </button>
               </span>
             {/if}
-            {#if compactView}
-              <span
-                class="tip-host"
-                use:tip={appListReason ? $t(appListReason) : $t('device.appListTip')}
-              >
+            {#if visibleControls.appList}
+              {#if compactView}
+                <span
+                  class="tip-host"
+                  use:tip={appListReason ? $t(appListReason) : $t('device.appListTip')}
+                >
+                  <button
+                    class="btn sm ghost"
+                    aria-label={$t('device.appList')}
+                    disabled={!!appListReason}
+                    on:click|stopPropagation={() => openAppList(d.id)}
+                  >
+                    <LayoutGrid />
+                  </button>
+                </span>
+              {:else}
+                <span
+                  class="tip-host"
+                  use:tip={appListReason ? $t(appListReason) : $t('device.appListTip')}
+                >
+                  <button
+                    class="btn sm ghost"
+                    disabled={!!appListReason}
+                    on:click|stopPropagation={() => openAppList(d.id)}
+                  >
+                    <LayoutGrid /> {$t('device.appList')}
+                  </button>
+                </span>
+              {/if}
+            {/if}
+            {#if visibleControls.params}
+              {#if compactView}
                 <button
                   class="btn sm ghost"
-                  aria-label={$t('device.appList')}
-                  disabled={!!appListReason}
-                  on:click|stopPropagation={() => openAppList(d.id)}
+                  class:params-on={paramsOn}
+                  aria-label={$t('device.params')}
+                  use:tip={paramsOn ? $t('device.overrideActive') : $t('device.paramsTip')}
+                  on:click|stopPropagation={() => openParams(d.id)}
                 >
-                  <LayoutGrid />
+                  <SlidersHorizontal />
                 </button>
-              </span>
-            {:else}
-              <span
-                class="tip-host"
-                use:tip={appListReason ? $t(appListReason) : $t('device.appListTip')}
-              >
+              {:else}
                 <button
                   class="btn sm ghost"
-                  disabled={!!appListReason}
-                  on:click|stopPropagation={() => openAppList(d.id)}
+                  class:params-on={paramsOn}
+                  use:tip={paramsOn ? $t('device.overrideActive') : $t('device.paramsTip')}
+                  on:click|stopPropagation={() => openParams(d.id)}
                 >
-                  <LayoutGrid /> {$t('device.appList')}
+                  <SlidersHorizontal /> {$t('device.params')}
                 </button>
-              </span>
+              {/if}
             {/if}
-            {#if compactView}
-              <button
-                class="btn sm ghost"
-                class:params-on={paramsOn}
-                aria-label={$t('device.params')}
-                use:tip={paramsOn ? $t('device.overrideActive') : $t('device.paramsTip')}
-                on:click|stopPropagation={() => openParams(d.id)}
-              >
-                <SlidersHorizontal />
-              </button>
-            {:else}
-              <button
-                class="btn sm ghost"
-                class:params-on={paramsOn}
-                use:tip={paramsOn ? $t('device.overrideActive') : $t('device.paramsTip')}
-                on:click|stopPropagation={() => openParams(d.id)}
-              >
-                <SlidersHorizontal /> {$t('device.params')}
-              </button>
-            {/if}
-            {#if !compactView}
-              <button
-                class="btn sm danger"
-                on:click|stopPropagation={() => askDelete(d)}
-                use:tip={$t('device.deleteTip')}
-              >
-                <Trash2 /> {$t('device.delete')}
-              </button>
+            {#if visibleControls.delete}
+              {#if compactView}
+                <button
+                  class="btn sm danger"
+                  aria-label={$t('device.delete')}
+                  use:tip={$t('device.deleteTip')}
+                  on:click|stopPropagation={() => askDelete(d)}
+                >
+                  <Trash2 />
+                </button>
+              {:else}
+                <button
+                  class="btn sm danger"
+                  on:click|stopPropagation={() => askDelete(d)}
+                  use:tip={$t('device.deleteTip')}
+                >
+                  <Trash2 /> {$t('device.delete')}
+                </button>
+              {/if}
             {/if}
           </div>
         </div>
@@ -1331,4 +1395,9 @@
 <!-- 应用列表同样按需挂载：缓存与排序在 store 里，弹窗关闭不会丢。 -->
 {#if appListDeviceId}
   <AppListDialog deviceId={appListDeviceId} on:close={() => (appListDeviceId = null)} />
+{/if}
+
+<!-- 显示设置同样按需挂载：显隐状态在 config，关闭弹窗不会丢。 -->
+{#if displaySettingsOpen}
+  <DeviceDisplaySettingsDialog on:close={closeDisplaySettings} />
 {/if}

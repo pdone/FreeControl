@@ -2129,6 +2129,37 @@ input[type="range"]:focus-visible::-moz-range-thumb {
 .dev-toolbar .status-text {
   min-width: 0;
 }
+/* 显示设置：纯图标入口，不套按钮底色 / 边框；只保留 32px 热区、悬停颜色与提示。 */
+.dev-display-settings {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--dev-toolbar-control-h);
+  height: var(--dev-toolbar-control-h);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 0.12s;
+}
+.dev-display-settings:hover {
+  color: var(--text);
+}
+.dev-display-settings:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.dev-display-settings:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.dev-display-settings svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+}
 .dev-list {
   display: grid;
   gap: 12px;
@@ -3845,11 +3876,123 @@ button.ext-link:hover {
   background: var(--panel-2);
   color: var(--text);
 }
+.dp-icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .dp-icon-btn svg {
   width: 17px;
   height: 17px;
   stroke: currentColor;
 }
+/* ---------- 设备页显示设置弹窗（spec `device-management`）----------
+   两组入口原型只切换显隐；齿轮入口常显。显隐用睁眼/闭眼 + 实线/灰虚线 + 明度表达，
+   不占用 success 状态色；本弹窗不呈现图例，只保留一行作用边界说明。 */
+.modal.ds-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: calc(100vh - 48px);
+  overflow: hidden;
+}
+.ds-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ds-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.ds-group-title {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.ds-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ds-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12.5px;
+  transition: border-color 0.12s, opacity 0.12s;
+}
+.ds-chip:hover {
+  border-color: var(--accent);
+}
+.ds-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ds-chip.off {
+  border-style: dashed;
+  border-color: var(--border);
+  color: var(--text-faint);
+}
+.ds-chip.off .ds-chip-main {
+  opacity: 0.55;
+}
+.ds-chip-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ds-chip-main svg {
+  width: 15px;
+  height: 15px;
+}
+.ds-density-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 5px;
+  margin-right: 1px;
+  border-right: 1px solid var(--border);
+}
+.ds-eye {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  color: var(--accent-text);
+}
+.ds-chip.off .ds-eye {
+  color: var(--text-faint);
+}
+.ds-eye svg {
+  width: 14px;
+  height: 14px;
+}
+.ds-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.ds-foot {
+  display: flex;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
 /* 覆盖处于禁用、且填过取值：必须有文字说明（只靠变灰分不清「已禁用」与「已清空」）。 */
 .dp-note {
   flex: none;

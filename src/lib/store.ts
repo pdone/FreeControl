@@ -111,6 +111,7 @@ import type {
   Device,
   DeviceListDensity,
   DeviceListPrefs,
+  DevicePageControlId,
   DeviceListSnapshot,
   DeviceStatus,
   DeviceStatusPayload,
@@ -134,6 +135,13 @@ import type {
   UserError,
   UserMessage,
 } from './types';
+import {
+  DEFAULT_DEVICE_PAGE_CONTROLS,
+  DEVICE_PAGE_CONTROL_IDS,
+  allDevicePageControlsHidden,
+  allDevicePageControlsVisible,
+  resolveDevicePageControls,
+} from './devicePageControls';
 
 export const config = writable<AppConfig | null>(null);
 
@@ -151,6 +159,7 @@ const PENDING_UI: UiPrefs = {
   accent: DEFAULT_ACCENT,
   uiScale: DEFAULT_UI_SCALE,
   deviceListDensity: 'detailed',
+  devicePageControls: { ...DEFAULT_DEVICE_PAGE_CONTROLS },
   uiFont: null,
   codeFont: null,
 };
@@ -225,7 +234,7 @@ export function setUiScale(uiScale: UiPrefs['uiScale']): void {
 }
 
 /**
- * 设备列表显示密度（设备页工具栏）：改配置 → 订阅立即应用 → 去抖落盘。
+ * 设备显示模式（设备页工具栏，存储键沿用 `deviceListDensity`）：改配置 → 订阅立即应用 → 去抖落盘。
  *
  * 与其它外观偏好同一条写入路径；不进入 `deviceList` 快照，避免纯视图状态参与
  * 设备域的修订号合并。
@@ -233,6 +242,62 @@ export function setUiScale(uiScale: UiPrefs['uiScale']): void {
 export function setDeviceListDensity(deviceListDensity: DeviceListDensity): void {
   config.update((c) =>
     c ? { ...c, ui: { ...uiOf(c), deviceListDensity } } : c,
+  );
+  scheduleSave();
+}
+
+/**
+ * 设备页入口显隐（设备页显示设置）：改配置 → 订阅立即生效 → 去抖落盘。
+ *
+ * 只写 `ui.devicePageControls`；排序方式 / 方向与显示模式值各自另有字段，不在此触碰。
+ * 值未变化时不写、不调度保存。
+ */
+export function setDevicePageControlVisible(
+  id: DevicePageControlId,
+  visible: boolean,
+): void {
+  const current = resolveDevicePageControls(uiOf(get(config)).devicePageControls);
+  if (current[id] === visible) return;
+  config.update((c) =>
+    c
+      ? {
+          ...c,
+          ui: {
+            ...uiOf(c),
+            devicePageControls: { ...current, [id]: visible },
+          },
+        }
+      : c,
+  );
+  scheduleSave();
+}
+
+/** 「全部显示」：只把七个显隐键恢复为 `true`；全显时无操作。 */
+export function showAllDevicePageControls(): void {
+  const current = resolveDevicePageControls(uiOf(get(config)).devicePageControls);
+  if (allDevicePageControlsVisible(current)) return;
+  config.update((c) =>
+    c
+      ? {
+          ...c,
+          ui: {
+            ...uiOf(c),
+            devicePageControls: { ...DEFAULT_DEVICE_PAGE_CONTROLS },
+          },
+        }
+      : c,
+  );
+  scheduleSave();
+}
+
+/** 「全部隐藏」：只把七个显隐键设为 `false`；全隐时无操作；齿轮与添加设备不受影响。 */
+export function hideAllDevicePageControls(): void {
+  const current = resolveDevicePageControls(uiOf(get(config)).devicePageControls);
+  if (allDevicePageControlsHidden(current)) return;
+  const hidden = { ...DEFAULT_DEVICE_PAGE_CONTROLS };
+  for (const id of DEVICE_PAGE_CONTROL_IDS) hidden[id] = false;
+  config.update((c) =>
+    c ? { ...c, ui: { ...uiOf(c), devicePageControls: hidden } } : c,
   );
   scheduleSave();
 }
@@ -1989,6 +2054,7 @@ export async function initApp(): Promise<void> {
         accent: DEFAULT_ACCENT,
         uiScale: DEFAULT_UI_SCALE,
         deviceListDensity: 'detailed',
+        devicePageControls: { ...DEFAULT_DEVICE_PAGE_CONTROLS },
         uiFont: null,
         codeFont: null,
       },

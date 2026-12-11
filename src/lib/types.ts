@@ -302,20 +302,52 @@ export interface SystemFont {
 export type UiScale = '100' | '115' | '130' | '150';
 
 /**
- * 设备列表显示密度。
+ * 设备显示模式（存储键沿用 `ui.deviceListDensity`，界面称「详细模式」/「简洁模式」）。
  *
- * - `detailed`：完整卡片（连接标识、状态文字、会话信息与全部操作入口），出厂默认；
- * - `compact`：单行卡片，只保留手柄、状态点、名称、连接方式标识与连接 / 参数入口。
+ * - `detailed`：详细模式，完整卡片（连接标识、状态文字、会话信息与全部操作入口），出厂默认；
+ * - `compact`：简洁模式，单行卡片，只保留手柄、状态点、名称、连接方式标识、连接 / 断开，
+ *   以及显示设置允许显示的应用列表 / 参数 / 删除图标。
  */
 export type DeviceListDensity = 'detailed' | 'compact';
 
+/** 设备页七个入口的显隐标识（`ui.devicePageControls` 的键）。 */
+export type DevicePageControlId =
+  | 'connectAll'
+  | 'disconnectAll'
+  | 'sort'
+  | 'displayMode'
+  | 'appList'
+  | 'params'
+  | 'delete';
+
 /**
- * 外观偏好（后端 `config::Ui`）：界面语言、主题模式、主题色、界面缩放与两个字体字段。
+ * 设备页入口显隐（`ui.devicePageControls`）：`true` = 显示，出厂全部 `true`。
+ *
+ * 只控制入口是否渲染，不承载排序方式、显示模式值（仍存于 `ui.deviceListDensity`）、
+ * 参数或设备数据；后端对缺键、非布尔与整段非法一律按显示兜底，前端
+ * `resolveDevicePageControls()` 做同样的合并。
+ */
+export interface DevicePageControls {
+  connectAll: boolean;
+  disconnectAll: boolean;
+  sort: boolean;
+  displayMode: boolean;
+  appList: boolean;
+  params: boolean;
+  delete: boolean;
+}
+
+/**
+ * 外观偏好（后端 `config::Ui`）：界面语言、主题模式、主题色、界面缩放、设备列表密度、
+ * 设备页入口显隐与两个字体字段。
  *
  * - `language`：`system`（跟随系统，出厂默认）/ `zh` / `en`；
  * - `theme`：`system`（跟随系统，出厂默认）/ `dark` / `light`；
  * - `accent`：`#rrggbb`（小写；预设值与自定义 RGB 归一化后的结果同形）；
  * - `uiScale`：`100`（出厂默认）/ `115` / `130` / `150`，整体等比缩放；
+ * - `deviceListDensity`：设备显示模式（存储键沿用旧名）：`detailed`（出厂默认，详细模式）
+ *   / `compact`（简洁模式）；
+ * - `devicePageControls`：设备页七个入口的显隐，出厂全部显示；
  * - `uiFont` / `codeFont`：界面字体与代码字体的族名；`null` 表示系统默认。
  *
  * 后端把未知语言、未知主题、非法主题色、未知缩放档位与非字符串字体字段一律退化为
@@ -327,8 +359,10 @@ export interface UiPrefs {
   theme: 'system' | 'dark' | 'light';
   accent: string;
   uiScale: UiScale;
-  /** 设备列表显示密度（`ui.deviceListDensity`）：出厂 `detailed`。 */
+  /** 设备显示模式（存储键沿用 `ui.deviceListDensity`）：出厂 `detailed`，界面称「详细模式」/「简洁模式」。 */
   deviceListDensity: DeviceListDensity;
+  /** 设备页入口显隐（`ui.devicePageControls`）：出厂全部显示。 */
+  devicePageControls: DevicePageControls;
   uiFont: string | null;
   codeFont: string | null;
 }

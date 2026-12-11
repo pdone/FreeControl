@@ -649,6 +649,13 @@
   /* ---------- Device cards (merged: management + connection) ---------- */
   .dev-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; --dev-toolbar-control-h: 32px; }
   .dev-toolbar .btn { height: var(--dev-toolbar-control-h); }
+  /* 显示设置：隐藏项用局部 .hidden 压过 .seg / .dev-sort 的 display；
+     齿轮只用图标本身，不套按钮底色 / 边框，保留悬停颜色与提示。 */
+  .dev-toolbar .hidden { display: none; }
+  .dev-display-settings { display: inline-flex; align-items: center; justify-content: center; width: var(--dev-toolbar-control-h); height: var(--dev-toolbar-control-h); padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-dim); cursor: pointer; transition: color .12s; }
+  .dev-display-settings:hover { color: var(--text); }
+  .dev-display-settings:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .dev-display-settings svg { width: 17px; height: 17px; stroke: currentColor; }
   .dev-toolbar .spacer { flex: 1; }
   /* 批量结果的就地反馈位：可收缩，长结果在本行内换行，不把按钮挤走（与产品侧同名规则同值） */
   .dev-toolbar .status-text { min-width: 0; }
@@ -1028,6 +1035,34 @@
   .modal .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 22px; }
   .modal code { background: var(--code-bg); padding: 2px 6px; border-radius: 5px; color: var(--accent-text); font-size: 12px; }
 
+  /* ---------- 设备页显示设置弹窗（device-page-display-settings）----------
+     七个入口原型按区域分组；点芯片只切换显隐，不执行业务动作。
+     显隐用睁眼/闭眼 + 实线/灰虚线 + 明度共同表达，不占用 success 状态色。 */
+  .overlay.ds-overlay { padding: 24px; box-sizing: border-box; }
+  .overlay.ds-overlay.show { animation: about-fade-in .16s ease both; }
+  .overlay.ds-overlay.show .display-settings-modal { animation: modal-scale-in .16s ease; }
+  @media (prefers-reduced-motion: reduce) {
+    .overlay.ds-overlay.show,
+    .overlay.ds-overlay.show .display-settings-modal { animation-duration: .01ms; }
+  }
+  .modal.display-settings-modal { display: flex; flex-direction: column; gap: 16px; width: min(520px, calc(100vw - 48px)); max-height: calc(100vh - 48px); text-align: left; overflow: hidden; }
+  .ds-head { display: flex; align-items: center; gap: 10px; }
+  .ds-body { display: flex; flex-direction: column; gap: 16px; flex: 1; min-height: 0; overflow-y: auto; }
+  .ds-group-title { margin: 0 0 8px; font-size: 12.5px; font-weight: 600; color: var(--text-dim); }
+  .ds-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ds-chip { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border: 1.5px solid var(--border-strong); border-radius: 8px; background: var(--panel-2); color: var(--text); cursor: pointer; font: inherit; font-size: 12.5px; transition: border-color .12s, opacity .12s; }
+  .ds-chip:hover { border-color: var(--accent); }
+  .ds-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ds-chip.off { border-style: dashed; border-color: var(--border); color: var(--text-faint); }
+  .ds-chip.off .ds-chip-main { opacity: .55; }
+  .ds-chip-main { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .ds-chip-main svg { width: 15px; height: 15px; }
+  .ds-density-icons { display: inline-flex; align-items: center; gap: 2px; padding-right: 5px; margin-right: 1px; border-right: 1px solid var(--border); }
+  .ds-eye { width: 14px; height: 14px; color: var(--accent-text); }
+  .ds-chip.off .ds-eye { color: var(--text-faint); }
+  .ds-hint { margin: 0; font-size: 11px; color: var(--text-dim); }
+  .ds-foot { display: flex; justify-content: flex-start; gap: 8px; }
+
   /* ---------- 设备参数弹窗（config ㉞）：三区结构 / 两档尺寸 / 分节列数 ----------
      外壳复用 .overlay / .modal，分节卡复用 .card，预览复用 .cmd-preview —— 只补弹窗自身
      需要的布局取值，不新造颜色常量，也不重建间距体系。 */
@@ -1055,6 +1090,7 @@
   .dp-switch { margin-right: 4px; }
   .dp-icon-btn { display: inline-flex; align-items: center; justify-content: center; padding: 5px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-faint); cursor: pointer; transition: .16s; }
   .dp-icon-btn:hover { background: var(--panel-2); color: var(--text); }
+  .dp-icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .dp-icon-btn svg { width: 17px; height: 17px; stroke: currentColor; }
   /* 禁用且填过取值：只靠变灰分不清「已禁用」与「已清空」，故必须有文字说明。 */
   .dp-note { flex: none; padding: 8px 20px; font-size: 12px; color: var(--warn); background: var(--accent-weak); border-bottom: 1px solid var(--border); }
@@ -1259,7 +1295,7 @@
     <div class="content">
       <!-- ============ 设备（管理 + 连接合并） ============ -->
       <section class="section active" id="sec-devices">
-        <div class="sec-head"><h2>设备</h2><p>为每台设备设置别名并映射到连接标识（USB 为 serial，WiFi 为 IP:端口），查看实时状态，批量或单独连接 / 断开。</p></div>
+        <div class="sec-head"><h2>设备</h2><p>为每台设备设置别名并映射到连接标识（USB 为 serial，WiFi 为 IP:端口），查看实时状态。</p></div>
         <div class="dev-toolbar">
           <button class="btn sm primary" id="addDeviceBtn"><i data-lucide="plus"></i>添加设备</button>
           <button class="btn sm" id="connAll" data-tip="连接所有在线且未连接的设备（离线设备不会被尝试连接）"><i data-lucide="zap"></i>全部连接</button>
@@ -1276,10 +1312,13 @@
               <button class="sel-opt dev-sort-opt" type="button" role="option" tabindex="-1" data-v="lastConnected"><span class="dev-sort-opt-label">按最后连接时间</span><span class="dev-sort-arrow" aria-hidden="true"></span></button>
             </div>
           </div>
-          <div class="seg dev-density" id="devDensity" role="group" aria-label="设备显示方式">
-            <button type="button" class="active" data-density="detailed" aria-pressed="true" aria-label="详细" data-tip="显示完整设备信息"><i data-lucide="layout-list"></i></button>
-            <button type="button" data-density="compact" aria-pressed="false" aria-label="简洁" data-tip="仅显示关键信息"><i data-lucide="stretch-horizontal"></i></button>
+          <div class="seg dev-density" id="devDensity" role="group" aria-label="显示模式">
+            <button type="button" class="active" data-density="detailed" aria-pressed="true" aria-label="详细模式" data-tip="显示完整设备信息"><i data-lucide="layout-list"></i></button>
+            <button type="button" data-density="compact" aria-pressed="false" aria-label="简洁模式" data-tip="仅显示关键信息"><i data-lucide="stretch-horizontal"></i></button>
           </div>
+          <span class="tip-host" data-tip="显示设置">
+            <button class="dev-display-settings" type="button" id="displaySettingsBtn" aria-label="显示设置"><i data-lucide="settings"></i></button>
+          </span>
           <div class="spacer"></div>
           <!-- 批量操作的结果就地呈现在本行内（与产品侧 DevicePage 工具栏的反馈位同槽，不另起一行） -->
           <span class="status-text" id="devNotice"></span>
@@ -2296,6 +2335,32 @@
   </div>
 </div>
 
+<!-- 设备页显示设置（device-page-display-settings）：按区域分组展示七个入口原型；
+     点击芯片只切换显隐，不触发连接 / 排序 / 参数 / 删除。齿轮入口常显，是唯一恢复路径。 -->
+<div class="overlay ds-overlay" id="displaySettingsModal">
+  <div class="modal display-settings-modal" role="dialog" aria-modal="true" aria-labelledby="dsTitle">
+    <header class="ds-head" data-tauri-drag-region="deep">
+      <span class="dp-title"><i data-lucide="settings"></i><span class="dp-title-text" id="dsTitle">显示设置</span></span>
+      <button class="dp-icon-btn" id="dsClose" type="button" aria-label="关闭"><i data-lucide="x"></i></button>
+    </header>
+    <div class="ds-body">
+      <section aria-labelledby="dsToolbarGroup">
+        <h3 class="ds-group-title" id="dsToolbarGroup">顶栏功能</h3>
+        <div class="ds-chips" id="dsToolbarChips"></div>
+      </section>
+      <section aria-labelledby="dsCardGroup">
+        <h3 class="ds-group-title" id="dsCardGroup">设备栏功能</h3>
+        <div class="ds-chips" id="dsCardChips"></div>
+      </section>
+      <p class="ds-hint">隐藏只影响入口显示，不改变设备状态、参数与已有设置</p>
+    </div>
+    <div class="ds-foot">
+      <button class="btn ghost sm" id="dsShowAll" type="button">全部显示</button>
+      <button class="btn ghost sm" id="dsHideAll" type="button">全部隐藏</button>
+    </div>
+  </div>
+</div>
+
 <!-- 关于 Modal（spec `about-page`：两个入口共用这一个弹窗 —— 侧边栏「关于」入口与品牌行）
      版式取自验收参考图：关闭键 → 品牌图形 → 产品名 → 两行版本行（等宽对齐、各带复制键）→ 标语 →
      技术栈药丸（一行排开）→ 外链按钮栅格 → 居中页脚。
@@ -2463,6 +2528,7 @@
     "app-window": ["svg",{},[["rect",{"x":"2","y":"4","width":"20","height":"16","rx":"2"}],["path",{"d":"M10 4v4"}],["path",{"d":"M2 8h20"}],["path",{"d":"M6 4v4"}]]],
     "arrow-down": ["svg",{},[["path",{"d":"M12 5v14"}],["path",{"d":"m19 12-7 7-7-7"}]]],
     "arrow-up": ["svg",{},[["path",{"d":"m5 12 7-7 7 7"}],["path",{"d":"M12 19V5"}]]],
+    "arrow-up-down": ["svg",{},[["path",{"d":"m21 16-4 4-4-4"}],["path",{"d":"M17 20V4"}],["path",{"d":"m3 8 4-4 4 4"}],["path",{"d":"M7 4v16"}]]],
     "check": ["svg",{},[["path",{"d":"M20 6 9 17l-5-5"}]]],
     "chevron-down": ["svg",{},[["path",{"d":"m6 9 6 6 6-6"}]]],
     "chevrons-left": ["svg",{},[["path",{"d":"m11 17-5-5 5-5"}],["path",{"d":"m18 17-5-5 5-5"}]]],
@@ -2622,7 +2688,7 @@
   "收起": "Collapse",
   "0 台设备": "0 devices",
   "scrcpy 就绪": "scrcpy ready",
-  "为每台设备设置别名并映射到连接标识（USB 为 serial，WiFi 为 IP:端口），查看实时状态，批量或单独连接 / 断开。": "Give each one an alias and map it to a connection ID (USB uses a serial, Wi-Fi uses IP:port). Check live status, connect or disconnect one or all devices.",
+  "为每台设备设置别名并映射到连接标识（USB 为 serial，WiFi 为 IP:端口），查看实时状态。": "Give each one an alias and map it to a connection ID (USB uses a serial, Wi-Fi uses IP:port). Check live status.",
   "添加设备": "Add device",
   "全部连接": "Connect all",
   "全部断开": "Disconnect all",
@@ -3244,9 +3310,6 @@
   "按设备名称": "Device name",
   "按最后连接时间": "Last connected",
   "拖动调整设备顺序": "Drag to reorder devices",
-  "设备显示方式": "Device display",
-  "详细": "Detailed",
-  "简洁": "Compact",
   "显示完整设备信息": "Show full device details",
   "仅显示关键信息": "Show key details only",
   "连接失败": "Connection failed",
@@ -3361,7 +3424,18 @@
   "15 分钟": "15 minutes",
   "30 分钟": "30 minutes",
   "1 小时": "1 hour",
-  "4 小时": "4 hours"
+  "4 小时": "4 hours",
+  "显示设置": "Display settings",
+  "顶栏功能": "Toolbar",
+  "设备栏功能": "Device card actions",
+  "全部显示": "Show all",
+  "全部隐藏": "Hide all",
+  "排序": "Sort",
+  "详细模式": "Detailed mode",
+  "简洁模式": "Compact mode",
+  "隐藏只影响入口显示，不改变设备状态、参数与已有设置": "Hiding only affects entry visibility; device state, parameters and existing settings are unchanged",
+  "{0}：显示中，点击隐藏": "{0}: shown, click to hide",
+  "{0}：已隐藏，点击显示": "{0}: hidden, click to show"
 }
 </script>
 <script>
@@ -3637,6 +3711,16 @@
   let selectedId = 'd1';
   /* 列表密度（与产品侧 ui.deviceListDensity 同义）：原型只演示两档呈现，不落盘。 */
   let density = 'detailed';
+  /* 设备页入口显隐（与产品侧 ui.devicePageControls 同义）：原型只演示，不落盘。 */
+  const devicePageControls = {
+    connectAll: true,
+    disconnectAll: true,
+    sort: true,
+    displayMode: true,
+    appList: true,
+    params: true,
+    delete: true,
+  };
   /* 问题指示的演示状态（产品侧来自真实的连接失败 / 后端警告）。技术原文保持英文，
      与产品提示层里的 adb 原文同口径；只影响这一台设备，不改动其它演示数据。 */
   const DEMO_ISSUES = {
@@ -3933,6 +4017,37 @@
       syncDensityUI();
       renderDeviceList();
     });
+  });
+
+  /* ---------- 设备页显示设置：七入口显隐（device-page-display-settings） ---------- */
+  const dsModal = document.getElementById('displaySettingsModal');
+  const dsTrigger = document.getElementById('displaySettingsBtn');
+  function openDisplaySettings(){
+    if (!dsModal) return;
+    dsModal.classList.add('show');
+    renderDisplaySettingsChips();
+    // 打开时聚焦关闭键：聚焦首枚芯片会立即弹出提示层，盖住下方的分组标题。
+    document.getElementById('dsClose')?.focus();
+  }
+  function closeDisplaySettings(){
+    if (!dsModal) return;
+    dsModal.classList.remove('show');
+    dsTrigger?.focus();
+  }
+  dsTrigger?.addEventListener('click', openDisplaySettings);
+  document.getElementById('dsClose')?.addEventListener('click', closeDisplaySettings);
+  document.getElementById('dsShowAll')?.addEventListener('click', showAllDisplayControls);
+  document.getElementById('dsHideAll')?.addEventListener('click', hideAllDisplayControls);
+  dsModal?.addEventListener('click', (e)=>{
+    if (e.target === dsModal) { closeDisplaySettings(); return; }
+    const chip = e.target.closest('[data-display]');
+    if (chip) toggleDisplayControl(chip.dataset.display);
+  });
+  document.addEventListener('keydown', (e)=>{
+    if (e.key === 'Escape' && dsModal?.classList.contains('show')) {
+      e.preventDefault();
+      closeDisplaySettings();
+    }
   });
 
   devSortTrigger.addEventListener('click', ()=>{
@@ -4273,6 +4388,77 @@
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
+
+  /* ---------- 设备页显示设置：原型芯片、显隐与全部显示 ---------- */
+  const DISPLAY_GROUPS = [
+    { container:'dsToolbarChips', items:[
+      { id:'connectAll', label:'全部连接', icon:'zap' },
+      { id:'disconnectAll', label:'全部断开', icon:'zap-off' },
+      { id:'sort', label:'排序', icon:'arrow-up-down' },
+      { id:'displayMode', label:'显示模式', icon:'layout-list' },
+    ]},
+    { container:'dsCardChips', items:[
+      { id:'appList', label:'应用列表', icon:'layout-grid' },
+      { id:'params', label:'参数', icon:'sliders-horizontal' },
+      { id:'delete', label:'删除', icon:'trash-2' },
+    ]},
+  ];
+  function displayChipHTML(item){
+    const shown = devicePageControls[item.id];
+    const stateLabel = shown ? `${item.label}：显示中，点击隐藏` : `${item.label}：已隐藏，点击显示`;
+    const icons = item.id === 'displayMode'
+      ? '<span class="ds-density-icons"><i data-lucide="layout-list"></i><i data-lucide="stretch-horizontal"></i></span>'
+      : `<i data-lucide="${item.icon}"></i>`;
+    const label = item.id === 'displayMode' ? '' : `<span>${item.label}</span>`;
+    return `<button class="ds-chip${shown ? '' : ' off'}" type="button" data-display="${item.id}" aria-pressed="${shown}" aria-label="${stateLabel}">
+      <span class="ds-chip-main">${icons}${label}</span><i class="ds-eye" data-lucide="${shown ? 'eye' : 'eye-off'}"></i>
+    </button>`;
+  }
+  function renderDisplaySettingsChips(){
+    for (const group of DISPLAY_GROUPS){
+      const box = document.getElementById(group.container);
+      if (box) box.innerHTML = group.items.map(displayChipHTML).join('');
+    }
+    lucide.createIcons();
+    syncShowAllButton();
+  }
+  function syncShowAllButton(){
+    const show = document.getElementById('dsShowAll');
+    const hide = document.getElementById('dsHideAll');
+    if (show) show.disabled = Object.values(devicePageControls).every(Boolean);
+    if (hide) hide.disabled = Object.values(devicePageControls).every((v) => !v);
+  }
+  function syncToolbarVisibility(){
+    const map = { connectAll:'connAll', disconnectAll:'discAll', sort:'devSort', displayMode:'devDensity' };
+    for (const id in map){
+      const el = document.getElementById(map[id]);
+      if (el) el.classList.toggle('hidden', !devicePageControls[id]);
+    }
+  }
+  function toggleDisplayControl(id){
+    if (!(id in devicePageControls)) return;
+    devicePageControls[id] = !devicePageControls[id];
+    syncToolbarVisibility();
+    renderDeviceList();
+    renderDisplaySettingsChips();
+    document.querySelector(`#displaySettingsModal [data-display="${id}"]`)?.focus();
+  }
+  function showAllDisplayControls(){
+    if (Object.values(devicePageControls).every(Boolean)) return;
+    for (const id in devicePageControls) devicePageControls[id] = true;
+    syncToolbarVisibility();
+    renderDeviceList();
+    renderDisplaySettingsChips();
+    document.getElementById('dsClose')?.focus();
+  }
+  function hideAllDisplayControls(){
+    if (Object.values(devicePageControls).every((v) => !v)) return;
+    for (const id in devicePageControls) devicePageControls[id] = false;
+    syncToolbarVisibility();
+    renderDeviceList();
+    renderDisplaySettingsChips();
+    document.getElementById('dsShowAll')?.focus();
+  }
   function issueHTML(d, iconOnly){
     const it=DEMO_ISSUES[d.id]; if(!it) return '';
     const label=escapeHtml(it.label), detail=escapeHtml(it.detail);
@@ -4293,6 +4479,9 @@
       const oc = overrideCount(d.id);
       const ovOn = isOvEnabled(d.id);
       const compact = density === 'compact';
+      const showApps = devicePageControls.appList;
+      const showParams = devicePageControls.params;
+      const showDelete = devicePageControls.delete;
       const card=document.createElement('div');
       card.className='dev-card'+(compact?' compact':'')+(d.id===selectedId?' sel':'')+(d.status==='connected'?' connected':'')+(d.status==='offline'?' offline':'');
       card.dataset.id=d.id;
@@ -4307,6 +4496,9 @@
       const connectBtn = d.status==='connected'
         ? `<span class="tip-host" data-tip="${connTip}"><button class="btn sm" data-disc="${d.id}"><i data-lucide="zap-off"></i>断开</button></span>`
         : `<span class="tip-host" data-tip="${connTip}"><button class="btn sm primary" data-conn="${d.id}" ${canConnect?'':'disabled'}><i data-lucide="zap"></i>连接</button></span>`;
+      const connectBtnCompact = d.status==='connected'
+        ? `<span class="tip-host" data-tip="${connTip}"><button class="btn sm" data-disc="${d.id}" aria-label="断开"><i data-lucide="zap-off"></i></button></span>`
+        : `<span class="tip-host" data-tip="${connTip}"><button class="btn sm primary" data-conn="${d.id}" aria-label="连接" ${canConnect?'':'disabled'}><i data-lucide="zap"></i></button></span>`;
       /* 参数入口：启用状态落在按钮角标上（判据与原先的标识一致：有取值且开关启用）。 */
       const paramsActive = oc && ovOn;
       const paramsTip = paramsActive
@@ -4323,6 +4515,8 @@
         : '查看并打开该设备上的应用';
       const appsBtn = `<span class="tip-host" data-tip="${appsTip}"><button class="btn sm ghost" data-apps="${d.id}" ${appsDisabled?'disabled':''}><i data-lucide="layout-grid"></i>应用列表</button></span>`;
       const appsIconBtn = `<span class="tip-host" data-tip="${appsTip}"><button class="btn sm ghost" data-apps="${d.id}" aria-label="应用列表" ${appsDisabled?'disabled':''}><i data-lucide="layout-grid"></i></button></span>`;
+      const deleteBtn = `<button class="btn sm danger" data-del="${d.id}" data-tip="删除该设备（连带清除其设备参数）"><i data-lucide="trash-2"></i>删除</button>`;
+      const deleteIconBtn = `<button class="btn sm danger" data-del="${d.id}" aria-label="删除" data-tip="删除该设备（连带清除其设备参数）"><i data-lucide="trash-2"></i></button>`;
       card.innerHTML = compact ? `
         <div class="dev-main" data-pick="${d.id}" role="button" tabindex="0">
           <button class="dev-handle" type="button" data-handle="${d.id}" aria-label="拖动调整设备顺序" aria-disabled="false"><i data-lucide="grip-vertical"></i></button>
@@ -4335,9 +4529,10 @@
             </div>
           </div>
           <div class="dev-actions">
-            ${connectBtn}
-            ${appsIconBtn}
-            ${paramsIconBtn}
+            ${connectBtnCompact}
+            ${showApps ? appsIconBtn : ''}
+            ${showParams ? paramsIconBtn : ''}
+            ${showDelete ? deleteIconBtn : ''}
           </div>
         </div>` : `
         <div class="dev-main" data-pick="${d.id}" role="button" tabindex="0">
@@ -4364,9 +4559,9 @@
           </div>
           <div class="dev-actions">
             ${connectBtn}
-            ${appsBtn}
-            ${paramsBtn}
-            <button class="btn sm danger" data-del="${d.id}" data-tip="删除该设备（连带清除其设备参数）"><i data-lucide="trash-2"></i>删除</button>
+            ${showApps ? appsBtn : ''}
+            ${showParams ? paramsBtn : ''}
+            ${showDelete ? deleteBtn : ''}
           </div>
         </div>`;
       if (d.literalAlias) card.querySelector('.a-text').dataset.protoLiteral = '';
@@ -7384,6 +7579,7 @@
 
   syncSortUI();
   syncDensityUI();
+  syncToolbarVisibility();
   renderDeviceList(); renderPreview(); updatePills(); syncNavTitles();
   renderProxyList(); syncProxyAddBtn();
 
