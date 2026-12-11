@@ -264,6 +264,18 @@
 
   $: noticeText = $sessionNotice ? renderNotice($sessionNotice, $t) : '';
 
+  // 批量连接 / 断开的结果改用页面级气泡：工具栏同时承担排序方式与概况，回执容易被漏看。
+  let lastSessionNotice: SessionNotice | null = null;
+  $: if ($sessionNotice) {
+    if ($sessionNotice !== lastSessionNotice) {
+      lastSessionNotice = $sessionNotice;
+      const isError = $sessionNotice.kind === 'error';
+      pushToast(isError ? 'error' : 'info', noticeText, isError ? 6000 : 4200);
+    }
+  } else {
+    lastSessionNotice = null;
+  }
+
   // ── 排序与重排（spec device-management「设备列表排序方式」等）──
   //
   // `devices` 保持登记顺序（批量连接 / 窗口槽位按它走）；本页只渲染派生顺序。
@@ -749,6 +761,18 @@
     return tr('device.connectHint.connect');
   }
 
+  /** 卡片内的名称 / 连接标识是可选中、可复制的文本：点击它们不切换选中。 */
+  function onCardClick(e: MouseEvent, id: string): void {
+    const target = e.target;
+    if (
+      target instanceof Element &&
+      target.closest('.a-text, .dev-cid, .dev-cid-input, .dev-alias input')
+    ) {
+      return;
+    }
+    selectDevice(id);
+  }
+
   /** 选中即切换：再次点击同一台设备取消选中，命令条随之回到占位态。 */
   function selectDevice(id: string): void {
     selectedDeviceId.update((cur) => (cur === id ? null : id));
@@ -1071,11 +1095,6 @@
   {#if summary}
     <span class="status-text" use:tip={statusError || null}>{summary}</span>
   {/if}
-  <!-- 批量操作的结果**就地**呈现在本行内（不另起一行）：与设备概况并排，概况在前、结果在后。
-       两者语义不同（前者是探测异常的长驻提醒、后者是动作回执），故并排而不互相覆盖。 -->
-  {#if $sessionNotice}
-    <span class="status-text">{noticeText}</span>
-  {/if}
   {#if sortError}
     <span class="status-text offline">{sortError}</span>
   {/if}
@@ -1110,7 +1129,7 @@
           class="dev-main"
           role="button"
           tabindex="0"
-          on:click={() => selectDevice(d.id)}
+          on:click={(e) => onCardClick(e, d.id)}
           on:keydown={(e) => onCardKeydown(e, d.id)}
         >
           <button

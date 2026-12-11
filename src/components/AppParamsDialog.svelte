@@ -5,10 +5,6 @@
   // 应用参数只提供字段子集（虚拟显示器尺寸 / 密度 / 帧率 / 码率 / 编码 / 关闭保留内容），
   // 改动即写 `config.appParams`（去抖落盘），不重启会话。
   import { createEventDispatcher } from 'svelte';
-  import { fade } from 'svelte/transition';
-  import { DIALOG_FADE, DIALOG_SCALE, dialogScale } from '../lib/motion';
-  import { backdropClose } from '../lib/backdrop';
-  import { snapY } from '../lib/snapY';
   import {
     appParams,
     defaults,
@@ -20,15 +16,24 @@
   import { fieldOf, refKey, type FieldRef, type ParamField as Field } from '../lib/params';
   import { t, type MessageKey } from '../lib/i18n';
   import { tip } from '../lib/tooltip';
+  import DialogShell from './DialogShell.svelte';
+  import DialogToast from './DialogToast.svelte';
   import ParamField from './ParamField.svelte';
   import HelpTip from './HelpTip.svelte';
-  import { X, Maximize2, Minimize2, SlidersHorizontal, RotateCcw } from 'lucide-svelte';
+  import { Maximize2, Minimize2, SlidersHorizontal, RotateCcw } from 'lucide-svelte';
 
   export let packageName: string;
   export let appName: string;
 
   const dispatch = createEventDispatcher<{ close: void }>();
   let expanded = false;
+  type ToastItem = { id: number; kind: 'success'; text: string; refresh: number };
+  let toasts: ToastItem[] = [];
+  let toastSeq = 0;
+
+  function dismissToast(id: number): void {
+    toasts = toasts.filter((item) => item.id !== id);
+  }
   /** 帮助面板向上展开（同设备参数弹窗：体区滚动，向下展开会被下缘裁掉）。 */
   let panelUp = false;
 
@@ -104,6 +109,16 @@
 
   function reset(): void {
     resetAppParams(packageName);
+    const text = $t('appParams.resetDone');
+    const existing = toasts.find((item) => item.text === text);
+    if (existing) {
+      toasts = toasts.map((item) =>
+        item.id === existing.id ? { ...item, refresh: item.refresh + 1 } : item,
+      );
+      return;
+    }
+    toastSeq += 1;
+    toasts = [...toasts, { id: toastSeq, kind: 'success' as const, text, refresh: 0 }].slice(-3);
   }
 
   function onToggleEnabled(e: Event): void {
@@ -132,64 +147,55 @@
   function onKeydown(e: KeyboardEvent): void {
     if (e.key === 'Escape') close();
   }
+
 </script>
 
 <svelte:window on:keydown={onKeydown} />
 
-<div class="overlay dp-overlay ap-overlay show" transition:fade={DIALOG_FADE}>
-  <div class="overlay-backdrop" role="presentation" use:backdropClose={close} />
+<DialogShell
+  overlayClass="dp-overlay ap-overlay"
+  modalClass="dp-modal ap-modal shell-w720"
+  headClass="dp-head"
+  titleClass="dp-title"
+  actionsClass="dp-actions"
+  ariaLabel={$t('appParams.dialogAria', { name: appName, package: packageName })}
+  expanded={expanded}
+  portalToLayer={false}
+  closeLabel={$t('about.close')}
+  on:close={close}
+>
+  <svelte:fragment slot="title">
+    <SlidersHorizontal />
+    <span class="dp-title-text">{$t('appParams.title', { name: appName })}</span>
+    <HelpTip
+      title={$t('appParams.title', { name: appName })}
+      label={$t('common.fieldHelp', { field: $t('appParams.title') })}
+    >
+      <span class="fhelp-p">{$t('appParams.scope')}</span>
+    </HelpTip>
+  </svelte:fragment>
 
-  <div
-    class="modal dp-modal ap-modal shell-sectioned shell-w720"
-    class:expanded
-    use:snapY
-    transition:dialogScale={DIALOG_SCALE}
-    role="dialog"
-    aria-modal="true"
-    aria-label={$t('appParams.dialogAria', { name: appName, package: packageName })}
-  >
-    <header class="dp-head shell-head" data-tauri-drag-region="deep">
-      <span class="dp-title">
-        <SlidersHorizontal />
-        <span class="dp-title-text">{$t('appParams.title', { name: appName })}</span>
-        <HelpTip
-          title={$t('appParams.title', { name: appName })}
-          label={$t('common.fieldHelp', { field: $t('appParams.title') })}
-        >
-          <span class="fhelp-p">{$t('appParams.scope')}</span>
-        </HelpTip>
-      </span>
+  <svelte:fragment slot="actions">
+    <label class="switch dp-switch" use:tip={$t('appParams.enableTip')}>
+      <input type="checkbox" checked={enabled} on:change={onToggleEnabled} />
+      <span class="slider"></span>
+    </label>
 
-      <span class="dp-actions">
-        <label class="switch dp-switch" use:tip={$t('appParams.enableTip')}>
-          <input
-            type="checkbox"
-            checked={enabled}
-            on:change={onToggleEnabled}
-          />
-          <span class="slider"></span>
-        </label>
-
-        <span
-          class="tip-host"
-          use:tip={expanded ? $t('device.params.collapse') : $t('device.params.expand')}
-        >
-          <button
-            class="shell-icon-btn"
-            type="button"
-            aria-label={expanded ? $t('device.params.collapse') : $t('device.params.expand')}
-            aria-pressed={expanded}
-            on:click={() => (expanded = !expanded)}
-          >
-            {#if expanded}<Minimize2 />{:else}<Maximize2 />{/if}
-          </button>
-        </span>
-
-        <button class="shell-icon-btn" type="button" aria-label={$t('about.close')} on:click={close}>
-          <X />
-        </button>
-      </span>
-    </header>
+    <span
+      class="tip-host"
+      use:tip={expanded ? $t('device.params.collapse') : $t('device.params.expand')}
+    >
+      <button
+        class="shell-icon-btn"
+        type="button"
+        aria-label={expanded ? $t('device.params.collapse') : $t('device.params.expand')}
+        aria-pressed={expanded}
+        on:click={() => (expanded = !expanded)}
+      >
+        {#if expanded}<Minimize2 />{:else}<Maximize2 />{/if}
+      </button>
+    </span>
+  </svelte:fragment>
 
     {#if !enabled && !empty}
       <div class="dp-note">{$t('appParams.disabledNote')}</div>
@@ -232,12 +238,6 @@
         {$t('appParams.reset')}
       </button>
     </footer>
-  </div>
-</div>
 
-<style>
-  .ap-foot {
-    justify-content: flex-end;
-    gap: 12px;
-  }
-</style>
+    <DialogToast {toasts} onDismiss={dismissToast} />
+</DialogShell>

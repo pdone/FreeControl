@@ -21,7 +21,6 @@ use crate::AppState;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -1417,97 +1416,21 @@ pub fn save_config_to_disk(app: &AppHandle, cfg: &AppConfig) -> Result<(), Strin
     result
 }
 
-/// 原子写入（tasks 5.2）：写**唯一命名**的临时文件 → `sync_all` → `rename` 覆盖目标。
-///
-/// 两条性质来自「临时文件 + 原子 rename」（同目录内的 rename 在 Windows 上是原子的）：
-/// - 任意时刻中断（崩溃 / 强杀 / 写盘失败）都不会留下半损坏的 `config.json` ——
-///   目标文件要么是旧的完整内容、要么是新的完整内容；
-/// - 临时文件名带 pid / 时间戳 / 序号，因此并发的两次写入互不截断。共用一个临时名时，
-///   后写者会把先写者写了一半的文件截断，rename 出去就是半损坏配置。
-///
-/// 失败路径会把临时文件删掉，不留垃圾（进程被杀留下的残留由 [`cleanup_stale_tmp`] 在启动时清）。
+/// 原子写入（tasks 5.2）：唯一临时名 → `sync_all` → rename 覆盖，见 `fs_atomic`。
 pub fn save_config_to(path: &Path, cfg: &AppConfig) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
     let bytes = serde_json::to_vec_pretty(cfg).map_err(|e| e.to_string())?;
-    let tmp = temp_path_for(path);
-    {
-        let mut f = fs::File::create(&tmp).map_err(|e| e.to_string())?;
-        if let Err(e) = f.write_all(&bytes).and_then(|_| f.sync_all()) {
-            drop(f); // Windows 上先关句柄才删得掉
-            let _ = fs::remove_file(&tmp);
-            return Err(e.to_string());
-        }
-    }
-    if let Err(e) = replace_file(&tmp, path) {
-        let _ = fs::remove_file(&tmp);
-        return Err(e);
-    }
-    Ok(())
+    crate::fs_atomic::write_atomic(path, &bytes, None)
 }
 
-/// 用临时文件替换目标文件。
-///
-/// Windows 上目标可能被短暂打开（杀软 / 索引服务 / 并发读取），rename 会瞬时失败，
-/// 故重试几次而不是把一次保存直接判失败 —— 配置写入失败等于用户的改动被悄悄丢掉。
-fn replace_file(from: &Path, to: &Path) -> Result<(), String> {
-    let mut last = String::new();
-    for attempt in 0..RENAME_RETRIES {
-        match fs::rename(from, to) {
-            Ok(()) => return Ok(()),
-            Err(e) => {
-                last = e.to_string();
-                if attempt + 1 < RENAME_RETRIES {
-                    std::thread::sleep(std::time::Duration::from_millis(20));
-                }
-            }
-        }
-    }
-    Err(last)
-}
-
-/// 写配置的临时文件名前缀（清理残留时据此识别）。
+/// 写配置的临时文件名前缀（仅测试构造残留文件用）。
+#[cfg(test)]
 pub const TMP_PREFIX: &str = "config.json.";
-
-/// rename 重试次数。
-const RENAME_RETRIES: u32 = 3;
-
-/// 临时文件路径：`config.json.<pid>-<nanos>-<seq>.tmp`（与目标同目录，保证 rename 不跨卷）。
-fn temp_path_for(path: &Path) -> PathBuf {
-    static SEQ: AtomicU64 = AtomicU64::new(0);
-    let seq = SEQ.fetch_add(1, Ordering::Relaxed);
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| "config.json".to_string());
-    path.with_file_name(format!(
-        "{}.{}-{}-{}.tmp",
-        name,
-        std::process::id(),
-        nanos,
-        seq
-    ))
-}
 
 /// 启动时清理上次运行残留的临时文件（tasks 5.2：被强杀后不留垃圾）。
 ///
 /// 只删 `config.json.<...>.tmp` 形状的文件，配置文件本身与其它文件不受影响。
 pub fn cleanup_stale_tmp(root: &Path) {
-    let entries = match fs::read_dir(root) {
-        Ok(entries) => entries,
-        Err(_) => return,
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().to_string();
-        if name.starts_with(TMP_PREFIX) && name.ends_with(".tmp") {
-            let _ = fs::remove_file(entry.path());
-        }
-    }
+    crate::fs_atomic::cleanup_stale(root, "config.json");
 }
 
 /// 在同一把它们都写进配置文件的地方，持锁完成「读最新 → 改副本 → 落盘 → 回填」。
@@ -1607,29 +1530,41 @@ fn merge_frontend_config(latest: &AppConfig, mut incoming: AppConfig) -> AppConf
 
 // ── Tauri 命令 ─────────────────────────────────────────────
 
+/// 把所有前端触发的配置写入串行化：tokio 的 Mutex 是公平 FIFO，保证阻塞线程池不会把
+/// 「先到先写」的顺序重排。后台写入（serial 补全、端口记录）仍走既有配置锁，不参与此门。
+pub(crate) async fn with_config_write<T, E, F>(task: F) -> Result<T, E>
+where
+    T: Send + 'static,
+    E: From<String> + Send + 'static,
+    F: FnOnce() -> Result<T, E> + Send + 'static,
+{
+    static GATE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _gate = GATE.lock().await;
+    crate::download::run_blocking(task).await
+}
+
 #[tauri::command]
 pub fn get_config(state: State<'_, AppState>) -> AppConfig {
     state.config.lock().unwrap().clone()
 }
 
 #[tauri::command]
-pub fn save_config(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    config: AppConfig,
-) -> Result<(), String> {
+pub async fn save_config(app: AppHandle, config: AppConfig) -> Result<(), String> {
     // 前端只拥有这些字段；设备记录、排序偏好、通道、目录与 schema 一律以后端最新值为准。
     // 否则一次去抖保存（可能仍带着旧的设备快照）会把刚保存的排序、时间或删除写回来。
     let retention = config.logging.retention_days();
-    let fuyu_enabled;
-    {
+    let handle = app.clone();
+    let fuyu_enabled = with_config_write(move || {
+        let state = handle.state::<AppState>();
         let mut guard = state.config.lock().unwrap();
         let merged = merge_frontend_config(&guard, config);
-        fuyu_enabled = merged.external_control.fuyu_enabled;
+        let fuyu_enabled = merged.external_control.fuyu_enabled;
         // 设备域未变，修订号保持不变；先落盘再改内存。
-        save_config_to_disk(&app, &merged)?;
+        save_config_to_disk(&handle, &merged)?;
         *guard = merged;
-    }
+        Ok::<bool, String>(fuyu_enabled)
+    })
+    .await?;
     // 日志保留策略随配置一起落盘，改完立即按新策略清理一次（tasks 4.2 / design D7）：
     // 放在这里而不是另开一条命令，是为了让前端不需要第二条保存通道，
     // 也就不会出现「界面改了、后端不知道」的空档。值没变时 `set_retention` 自己会跳过。
@@ -1642,7 +1577,7 @@ pub fn save_config(
         runtime.reconcile(fuyu_enabled).await;
     });
     // 控制器偏好可能变化（自动显示 / 吸附位置 / 按钮顺序），按新配置收敛窗口。
-    // `save_config` 是同步命令，跑在主线程；窗口创建必须让到事件循环之外。
+    // 命令已改为 async，这里不再占着事件循环。
     crate::controller::request_reconcile(&app);
     Ok(())
 }

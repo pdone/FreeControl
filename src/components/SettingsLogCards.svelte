@@ -10,11 +10,12 @@
   // 会话输出不是参数（没有字段、不进字段模型），故由本组件自行渲染。每个会话的输出由后端
   // 保存在内存里（**已结束的会话同样保留**，异常退出后的输出正是排查依据）；前端只做展示。
   // 运行中的会话每 2 秒自动取一次最新输出，省掉反复手动刷新。
-  import { onDestroy, onMount, tick } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import {
     defaults,
     defaultsErrors,
     config,
+    page,
     scheduleSave,
     sessions,
     selectedSessionId,
@@ -22,6 +23,7 @@
     sessionLog,
     clearSessionLog,
     disconnectSession,
+    pushToast,
   } from '../lib/store';
   import { openLogDir } from '../lib/api';
   import {
@@ -55,11 +57,6 @@
   /** 配置尚未就绪时的渲染值（出厂默认）。**不是**第二份默认值来源：落盘值仍由后端下发的 config 决定。 */
   const RETENTION_PENDING = '7d';
 
-  // 提示只存文案键、错误只存消息对象：渲染时才翻译，切换语言后已显示的反馈跟着变。
-  let logDirMsg: MessageKey | null = null;
-  let logDirCls = '';
-  let logDirTimer: ReturnType<typeof setTimeout> | null = null;
-
   $: retention = $config?.logging?.retention ?? RETENTION_PENDING;
 
   function setRetention(value: string): void {
@@ -74,21 +71,11 @@
   async function openLogDirNow(): Promise<void> {
     try {
       await openLogDir();
-      flashLogDir('settings.log.dirOpened', 'connected');
+      pushToast('info', $t('settings.log.dirOpened'));
     } catch (e) {
       console.error('打开日志目录失败', e);
-      flashLogDir('settings.log.dirFailed', 'offline');
+      pushToast('error', $t('settings.log.dirFailed'), 6000);
     }
-  }
-
-  function flashLogDir(key: MessageKey, cls: string): void {
-    logDirMsg = key;
-    logDirCls = cls;
-    if (logDirTimer) clearTimeout(logDirTimer);
-    logDirTimer = setTimeout(() => {
-      logDirMsg = null;
-      logDirCls = '';
-    }, 2800);
   }
 
   // ── 运行日志参数（defaults.advanced 下的日志键）──
@@ -176,12 +163,27 @@
     }
   }
 
-  onMount(() => {
+  function startLogRefresh(): void {
+    if (logTimer) return;
     logTimer = setInterval(refreshLog, 2000);
-  });
+  }
+
+  function stopLogRefresh(): void {
+    if (!logTimer) return;
+    clearInterval(logTimer);
+    logTimer = null;
+  }
+
+  // 只有设置页激活时才轮询；离开立即停，重新进入先刷新一次。
+  $: if ($page === 'settings') {
+    startLogRefresh();
+    refreshLog();
+  } else {
+    stopLogRefresh();
+  }
+
   onDestroy(() => {
-    if (logTimer) clearInterval(logTimer);
-    if (logDirTimer) clearTimeout(logDirTimer);
+    stopLogRefresh();
   });
 
   /** 设备卡「日志」入口的一次性定位：切页完成后把会话输出卡滚到内容区顶部。 */
@@ -276,7 +278,6 @@
       <button class="btn sm" on:click={openLogDirNow}>
         <FolderOpen /> {$t('settings.log.openDir')}
       </button>
-      <span class="status-text {logDirCls}">{logDirMsg ? $t(logDirMsg) : ''}</span>
     </div>
   </div>
 </div>

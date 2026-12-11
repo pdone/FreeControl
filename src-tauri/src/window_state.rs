@@ -141,11 +141,14 @@ const SETTLE: Duration = Duration::from_millis(250);
 static TRACK_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// 窗口尺寸/位置变化后延迟捕获：等状态切换结束再读 `is_maximized()`。
+///
+/// 用异步任务而不是每个事件起一个 OS 线程：拖动 / 缩放期间事件按指针频率到达，
+/// 每事件一线程会让几十个线程同时睡在 `SETTLE` 上。
 pub fn schedule_track<R: tauri::Runtime>(window: &Window<R>) {
     let seq = TRACK_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
     let window = window.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(SETTLE);
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(SETTLE).await;
         if TRACK_SEQ.load(Ordering::SeqCst) == seq {
             track(&window);
         }

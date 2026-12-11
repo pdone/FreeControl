@@ -27,6 +27,10 @@
   const loop = { id: 0 };
   /** 上一次显示的触发元素：换了它才重来一次「先隐形再落位」，同一次悬停内改文本不该再弹一下。 */
   let lastAnchor: HTMLElement | null = null;
+  let current: ActiveTip | null = null;
+  /** 低频安全检查：兜住没有 scroll / resize 事件可接的重排（侧栏收起、列表重排）。 */
+  let safety = 0;
+  let observer: ResizeObserver | null = null;
 
   function clamp(v: number, lo: number, hi: number): number {
     return Math.min(Math.max(v, lo), Math.max(lo, hi));
@@ -74,36 +78,61 @@
     placed = true;
   }
 
-  function frame(t: ActiveTip): void {
+  /** 合并同一帧内的多次变化：滚动 / 缩放 / 观察器只负责标脏并请求一帧。 */
+  function requestPlace(): void {
+    if (!current || loop.id) return;
+    loop.id = requestAnimationFrame(() => {
+      loop.id = 0;
+      refresh();
+    });
+  }
+
+  function refresh(): void {
+    const t = current;
+    if (!t) return;
     if (!panel) {
-      // 面板要等这一帧的 DOM 更新挂上；还没挂上就再等一帧。
-      loop.id = requestAnimationFrame(() => frame(t));
+      // 面板还没等这一帧的 DOM 更新挂上：下一个 tick 再试。
+      requestPlace();
       return;
     }
-    // 逐帧跟锚点：滚动、窗口缩放、侧栏收起、列表重排都会改它的位置，其中一些根本没有
-    // scroll / resize 事件可接。锚点消失或整个移出视口即收起。
+    // 锚点消失或整个移出视口即收起。
     const a = t.anchor.getBoundingClientRect();
-    const gone = !t.anchor.isConnected || a.bottom < 0 || a.top > innerHeight || a.right < 0 || a.left > innerWidth;
+    const gone =
+      !t.anchor.isConnected || a.bottom < 0 || a.top > innerHeight || a.right < 0 || a.left > innerWidth;
     if (gone) {
       activeTip.set(null);
       return;
     }
     place(t);
-    loop.id = requestAnimationFrame(() => frame(t));
+  }
+
+  function observeAnchor(anchor: HTMLElement): void {
+    observer?.disconnect();
+    if (typeof ResizeObserver === 'undefined') return;
+    observer = new ResizeObserver(() => requestPlace());
+    observer.observe(anchor);
   }
 
   function stop(): void {
     if (loop.id) cancelAnimationFrame(loop.id);
     loop.id = 0;
+    if (safety) window.clearInterval(safety);
+    safety = 0;
+    observer?.disconnect();
+    observer = null;
+    current = null;
+    lastAnchor = null;
   }
 
   function start(t: ActiveTip): void {
-    stop();
+    current = t;
     if (t.anchor !== lastAnchor) {
       lastAnchor = t.anchor;
       placed = false;
+      observeAnchor(t.anchor);
     }
-    loop.id = requestAnimationFrame(() => frame(t));
+    requestPlace();
+    if (!safety) safety = window.setInterval(requestPlace, 250);
   }
 
   // 只依赖 `$activeTip`：start / stop 的函数体不参与这条语句的依赖分析，
@@ -112,7 +141,6 @@
     start($activeTip);
   } else {
     stop();
-    lastAnchor = null; // 收起了：下次显示重新量一次、重新播一遍入场
   }
 
   onMount(() => {
@@ -120,12 +148,18 @@
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') hide();
     };
+    const onViewport = (): void => requestPlace();
     window.addEventListener('keydown', onKey);
     // 指针按下即收起：点下去之后控件多半要开弹窗 / 换页，提示不该继续挂着。
     window.addEventListener('pointerdown', hide, true);
+    // 滚动 / 缩放按事件重定位；没有这些事件的重排由 250ms 安全检查兜底。
+    window.addEventListener('scroll', onViewport, true);
+    window.addEventListener('resize', onViewport);
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointerdown', hide, true);
+      window.removeEventListener('scroll', onViewport, true);
+      window.removeEventListener('resize', onViewport);
       stop();
     };
   });

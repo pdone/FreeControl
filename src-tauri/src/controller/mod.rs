@@ -95,12 +95,7 @@ impl ShellPool {
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped());
-            #[cfg(windows)]
-            {
-                use std::os::windows::process::CommandExt;
-                const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-                cmd.creation_flags(CREATE_NO_WINDOW);
-            }
+            crate::process::hidden(&mut cmd);
             let mut child = cmd.spawn().map_err(|e| {
                 UserError::new(codes::CONTROLLER_ACTION_FAILED)
                     .with_detail(format!("启动常驻 adb shell 失败：{e}"))
@@ -544,6 +539,9 @@ pub fn reconcile(app: &AppHandle) {
 
     publish_state(app);
     publish_update(app);
+    // 控制器集合 / 锁定态可能变了：叫醒跟随线程，空闲时它不等固定轮询。
+    #[cfg(windows)]
+    win32::notify_tracker();
 }
 
 fn set_shown(state: &AppState, session_id: &str, shown: bool) {
@@ -939,12 +937,7 @@ fn run_adb(dir: &Path, connection_id: &str, args: &[&str]) -> Result<Vec<u8>, Us
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
+    crate::process::hidden(&mut cmd);
     let output = cmd
         .output()
         .map_err(|e| UserError::new(codes::CONTROLLER_ACTION_FAILED).with_detail(e.to_string()))?;

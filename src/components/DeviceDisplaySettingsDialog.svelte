@@ -2,11 +2,7 @@
   // 设备页显示设置（spec `device-management`「设备页显示设置入口与弹窗」等）：
   // 两组入口原型只切换显隐，不触发连接 / 排序 / 打开参数 / 删除；齿轮入口常显，是恢复路径。
   import { createEventDispatcher, onMount, type ComponentType } from 'svelte';
-  import { fade } from 'svelte/transition';
-  import { DIALOG_FADE, DIALOG_SCALE, dialogScale } from '../lib/motion';
-  import { backdropClose } from '../lib/backdrop';
-  import { portal } from '../lib/portal';
-  import { snapY } from '../lib/snapY';
+  import DialogShell from './DialogShell.svelte';
   import {
     config,
     hideAllDevicePageControls,
@@ -31,7 +27,6 @@
     SlidersHorizontal,
     StretchHorizontal,
     Trash2,
-    X,
     Zap,
     ZapOff,
   } from 'lucide-svelte';
@@ -116,32 +111,20 @@
 
 <svelte:window on:keydown={onKeydown} />
 
-<div class="overlay ds-overlay show" use:portal transition:fade={DIALOG_FADE}>
-  <div class="overlay-backdrop" role="presentation" use:backdropClose={close} />
-
-  <div
-    class="modal ds-modal shell-sectioned shell-w560"
-    use:snapY
-    transition:dialogScale={DIALOG_SCALE}
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="dsTitle"
-  >
-    <header class="ds-head shell-head" data-tauri-drag-region="deep">
-      <span class="dp-title">
-        <Settings />
-        <span class="dp-title-text" id="dsTitle">{$t('device.displaySettings.title')}</span>
-      </span>
-      <button
-        class="shell-icon-btn"
-        bind:this={closeBtn}
-        type="button"
-        aria-label={$t('about.close')}
-        on:click={close}
-      >
-        <X />
-      </button>
-    </header>
+<DialogShell
+  overlayClass="ds-overlay"
+  modalClass="ds-modal shell-w560"
+  headClass="ds-head"
+  titleClass="dp-title"
+  labelledBy="dsTitle"
+  closeLabel={$t('about.close')}
+  bind:closeButton={closeBtn}
+  on:close={close}
+>
+  <svelte:fragment slot="title">
+    <Settings />
+    <span class="dp-title-text" id="dsTitle">{$t('device.displaySettings.title')}</span>
+  </svelte:fragment>
 
     <div class="ds-body shell-body">
       {#each groups as group, gi (group.titleKey)}
@@ -197,5 +180,4 @@
         </button>
       </div>
     </div>
-  </div>
-</div>
+</DialogShell>

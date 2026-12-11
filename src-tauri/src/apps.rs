@@ -334,12 +334,7 @@ fn capture_listing(dir: &Path, connection_id: &str) -> Result<Captured, String> 
         .stderr(Stdio::from(err_file))
         .env("ADB", dir.join(ADB_BIN))
         .env("PATH", path_with(dir));
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
+    crate::process::hidden(&mut cmd);
     let mut child = match cmd.spawn() {
         Ok(child) => child,
         Err(e) => {
@@ -402,12 +397,9 @@ fn remove_quietly(path: &Path) {
 fn kill_tree(child: &mut Child) {
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        let _ = Command::new("taskkill")
-            .args(["/PID", &child.id().to_string(), "/T", "/F"])
-            .creation_flags(CREATE_NO_WINDOW)
-            .status();
+        let mut cmd = Command::new("taskkill");
+        cmd.args(["/PID", &child.id().to_string(), "/T", "/F"]);
+        let _ = crate::process::hidden(&mut cmd).status();
     }
     let _ = child.kill();
     let _ = child.wait();

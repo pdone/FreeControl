@@ -1,14 +1,11 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const DISCOVERY_VERSION: u32 = 1;
 const SERVICE_NAME: &str = "freecontrol-fuyu";
 const DISCOVERY_FILE: &str = "fuyu-local.json";
-const TMP_PREFIX: &str = "fuyu-local.json.";
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -25,9 +22,6 @@ pub fn path_in(root: &Path) -> PathBuf {
 }
 
 pub fn write(path: &Path, base_url: &str, token: &str) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
     let record = DiscoveryRecord {
         version: DISCOVERY_VERSION,
         service: SERVICE_NAME.to_string(),
@@ -39,31 +33,7 @@ pub fn write(path: &Path, base_url: &str, token: &str) -> Result<(), String> {
             .unwrap_or(0),
     };
     let bytes = serde_json::to_vec_pretty(&record).map_err(|e| e.to_string())?;
-    let tmp = temp_path(path);
-    let mut options = fs::OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let mut file = options.open(&tmp).map_err(|e| e.to_string())?;
-    if let Err(e) = file.write_all(&bytes).and_then(|_| file.sync_all()) {
-        drop(file);
-        let _ = fs::remove_file(&tmp);
-        return Err(e.to_string());
-    }
-    drop(file);
-    if let Err(e) = replace_file(&tmp, path) {
-        let _ = fs::remove_file(&tmp);
-        return Err(e);
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(path, fs::Permissions::from_mode(0o600)).map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    crate::fs_atomic::write_atomic(path, &bytes, Some(0o600))
 }
 
 #[cfg(test)]
@@ -93,47 +63,7 @@ pub fn remove(path: &Path) -> Result<(), String> {
 }
 
 pub fn cleanup_stale(root: &Path) {
-    let Ok(entries) = fs::read_dir(root) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().to_string();
-        if name.starts_with(TMP_PREFIX) && name.ends_with(".tmp") {
-            let _ = fs::remove_file(entry.path());
-        }
-    }
-}
-
-fn temp_path(path: &Path) -> PathBuf {
-    static SEQ: AtomicU64 = AtomicU64::new(0);
-    let seq = SEQ.fetch_add(1, Ordering::Relaxed);
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|value| value.as_nanos())
-        .unwrap_or(0);
-    path.with_file_name(format!(
-        "{}.{}-{}-{}.tmp",
-        TMP_PREFIX,
-        std::process::id(),
-        nanos,
-        seq
-    ))
-}
-
-fn replace_file(from: &Path, to: &Path) -> Result<(), String> {
-    let mut last = String::new();
-    for attempt in 0..3 {
-        match fs::rename(from, to) {
-            Ok(()) => return Ok(()),
-            Err(e) => {
-                last = e.to_string();
-                if attempt < 2 {
-                    std::thread::sleep(std::time::Duration::from_millis(20));
-                }
-            }
-        }
-    }
-    Err(last)
+    crate::fs_atomic::cleanup_stale(root, DISCOVERY_FILE);
 }
 
 #[cfg(test)]

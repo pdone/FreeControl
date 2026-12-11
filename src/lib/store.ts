@@ -938,16 +938,51 @@ export interface ToastItem {
 export const toasts = writable<ToastItem[]>([]);
 let toastSeq = 0;
 const toastTimers = new Map<number, ReturnType<typeof setTimeout>>();
+/** 悬停 / 聚焦暂停后剩余的停留时长（毫秒），以及原始截止时刻。 */
+const toastRemaining = new Map<number, number>();
+const toastDeadlines = new Map<number, number>();
 
-export function pushToast(kind: ToastKind, text: string, timeoutMs = 4200): void {
+export function pushToast(
+  kind: ToastKind,
+  text: string,
+  timeoutMs = kind === 'error' ? 6000 : 4000,
+): void {
   if (!text) return;
   toastSeq += 1;
   const id = toastSeq;
   toasts.update((list) => [...list, { id, kind, text }]);
+  toastDeadlines.set(id, Date.now() + timeoutMs);
   const timer = setTimeout(() => {
     toastTimers.delete(id);
+    toastDeadlines.delete(id);
+    toastRemaining.delete(id);
     toasts.update((list) => list.filter((item) => item.id !== id));
   }, timeoutMs);
+  toastTimers.set(id, timer);
+}
+
+/** 悬停或聚焦提示时暂停自动消失。 */
+export function pauseToast(id: number): void {
+  const timer = toastTimers.get(id);
+  if (!timer) return;
+  clearTimeout(timer);
+  toastTimers.delete(id);
+  const deadline = toastDeadlines.get(id);
+  if (deadline != null) toastRemaining.set(id, Math.max(0, deadline - Date.now()));
+}
+
+/** 离开提示后按剩余时长继续计时。 */
+export function resumeToast(id: number): void {
+  if (toastTimers.has(id)) return;
+  const remaining = toastRemaining.get(id);
+  if (remaining == null) return;
+  toastDeadlines.set(id, Date.now() + remaining);
+  const timer = setTimeout(() => {
+    toastTimers.delete(id);
+    toastDeadlines.delete(id);
+    toastRemaining.delete(id);
+    toasts.update((list) => list.filter((item) => item.id !== id));
+  }, remaining);
   toastTimers.set(id, timer);
 }
 
@@ -955,6 +990,8 @@ export function dismissToast(id: number): void {
   const timer = toastTimers.get(id);
   if (timer) clearTimeout(timer);
   toastTimers.delete(id);
+  toastDeadlines.delete(id);
+  toastRemaining.delete(id);
   toasts.update((list) => list.filter((item) => item.id !== id));
 }
 

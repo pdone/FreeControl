@@ -81,6 +81,23 @@ where
     })
 }
 
+/// 异步命令入口：写盘与随命令发生的阻塞副作用都放到阻塞线程池，
+/// 并由配置写入门保证「先到先写」的顺序。
+async fn mutate_and_persist_async<F>(
+    app: AppHandle,
+    mutate: F,
+) -> Result<AppConfig, UserError>
+where
+    F: FnOnce(&mut AppConfig) -> Result<(), UserError> + Send + 'static,
+{
+    let handle = app.clone();
+    crate::config::with_config_write(move || {
+        let state = handle.state::<AppState>();
+        mutate_and_persist(&handle, &state, mutate)
+    })
+    .await
+}
+
 /// 记一行设备变更（新增 / 修改 / 删除）：取值取自**规范化之后**的登记项，与落盘内容一致。
 fn log_device(action: &str, d: &Device) {
     logger::info(
@@ -96,14 +113,10 @@ fn log_device(action: &str, d: &Device) {
 
 /// 新增设备（tasks 5.3 / 6.1）：id 由后端分配，前端不需要自己造 id。
 #[tauri::command]
-pub fn add_device(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    mut device: Device,
-) -> Result<AppConfig, UserError> {
+pub async fn add_device(app: AppHandle, mut device: Device) -> Result<AppConfig, UserError> {
     device.id.clear();
     device.last_session_started_at = None;
-    let cfg = mutate_and_persist(&app, &state, |cfg| {
+    let cfg = mutate_and_persist_async(app.clone(), move |cfg| {
         let id = cfg
             .upsert_device(device)
             .map_err(|e| UserError::new(codes::DEVICE_INVALID).with_detail(e))?;
@@ -113,7 +126,8 @@ pub fn add_device(
             log_device("新增", d);
         }
         Ok(())
-    })?;
+    })
+    .await?;
     // 新设备的 id 此前不在状态表里；不重算并推送，设备卡会一直停在「检测中…」
     // —— adb 设备列表没变时订阅端不会补帧。
     publish_status(&app);
@@ -124,9 +138,8 @@ pub fn add_device(
 ///
 /// 不接收整份设备对象：改名请求晚于 serial / 端口更新到达时，旧副本会把新的连接标识写回去。
 #[tauri::command]
-pub fn rename_device(
+pub async fn rename_device(
     app: AppHandle,
-    state: State<'_, AppState>,
     id: String,
     alias: String,
 ) -> Result<AppConfig, UserError> {
@@ -134,7 +147,7 @@ pub fn rename_device(
     if alias.is_empty() {
         return Err(UserError::new(codes::DEVICE_INVALID).with_detail("设备名称不能为空"));
     }
-    mutate_and_persist(&app, &state, |cfg| {
+    mutate_and_persist_async(app, move |cfg| {
         let d = cfg
             .devices
             .iter_mut()
@@ -144,6 +157,7 @@ pub fn rename_device(
         log_device("修改", d);
         Ok(())
     })
+    .await
 }
 
 /// 手动修改无线设备的连接端口（spec「手动修改无线连接端口」）。
@@ -178,66 +192,71 @@ pub(crate) fn apply_wifi_port(cfg: &mut AppConfig, id: &str, port: u32) -> Resul
 
 /// 手动改端口：写回记录并落盘；不自动建立链路（用户随后连接时使用新端口）。
 #[tauri::command]
-pub fn set_wifi_port(
+pub async fn set_wifi_port(
     app: AppHandle,
-    state: State<'_, AppState>,
     id: String,
     port: u32,
 ) -> Result<AppConfig, UserError> {
-    let cfg = mutate_and_persist(&app, &state, |cfg| {
+    let cfg = mutate_and_persist_async(app.clone(), move |cfg| {
         apply_wifi_port(cfg, &id, port)?;
         if let Some(d) = cfg.devices.iter().find(|d| d.id == id) {
             log_device("修改端口", d);
         }
         Ok(())
-    })?;
+    })
+    .await?;
     // 新端口对应的链路可能已经存在于 adb 列表里；刷新一次让界面立即反映。
-    // 环境不可用时探测会失败，状态沿用既有结果，不影响本次保存。
-    refresh_probe(&app);
-    publish_status(&app);
+    // 环境不可用时探测会失败，状态沿用既有结果，不影响本次保存。探测走阻塞线程池。
+    let handle = app.clone();
+    let _ = crate::download::run_blocking(move || {
+        refresh_probe(&handle);
+        publish_status(&handle);
+        Ok::<(), UserError>(())
+    })
+    .await;
     Ok(cfg)
 }
 
 /// 切换排序方式：只改偏好，不触碰手动顺序（spec「设备列表排序方式」）。
 #[tauri::command]
-pub fn set_device_sort_mode(
+pub async fn set_device_sort_mode(
     app: AppHandle,
-    state: State<'_, AppState>,
     mode: String,
 ) -> Result<DeviceListSnapshot, UserError> {
-    let cfg = mutate_and_persist(&app, &state, |cfg| {
+    let cfg = mutate_and_persist_async(app, move |cfg| {
         cfg.set_sort_mode(&mode)
             .map_err(|e| UserError::new(codes::DEVICE_INVALID).with_detail(e))
-    })?;
+    })
+    .await?;
     Ok(snapshot_of(&cfg))
 }
 
 /// 翻转某种自动排序的升降序；手动模式不接受方向（spec「设备列表排序方式」）。
 #[tauri::command]
-pub fn set_device_sort_direction(
+pub async fn set_device_sort_direction(
     app: AppHandle,
-    state: State<'_, AppState>,
     mode: String,
     direction: String,
 ) -> Result<DeviceListSnapshot, UserError> {
-    let cfg = mutate_and_persist(&app, &state, |cfg| {
+    let cfg = mutate_and_persist_async(app, move |cfg| {
         cfg.set_sort_direction(&mode, &direction)
             .map_err(|e| UserError::new(codes::DEVICE_INVALID).with_detail(e))
-    })?;
+    })
+    .await?;
     Ok(snapshot_of(&cfg))
 }
 
 /// 拖动/键盘重排：接收完整的新排列，保存手动顺序并切到手动模式。
 #[tauri::command]
-pub fn reorder_devices(
+pub async fn reorder_devices(
     app: AppHandle,
-    state: State<'_, AppState>,
     ordered_ids: Vec<String>,
 ) -> Result<DeviceListSnapshot, UserError> {
-    let cfg = mutate_and_persist(&app, &state, |cfg| {
+    let cfg = mutate_and_persist_async(app, move |cfg| {
         cfg.reorder_devices(&ordered_ids)
             .map_err(|e| UserError::new(codes::DEVICE_INVALID).with_detail(e))
-    })?;
+    })
+    .await?;
     Ok(snapshot_of(&cfg))
 }
 
@@ -246,14 +265,16 @@ pub fn reorder_devices(
 /// 若该设备仍有会话在运行，先结束它（含槽位与会话记录的清理）：设备记录没了、进程还活着，
 /// 会留下一个无人管理、也无人能断开的投屏窗口。
 #[tauri::command]
-pub fn delete_device(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    id: String,
-) -> Result<AppConfig, UserError> {
-    session::stop_and_forget(&app, &id)
-        .map_err(|e| UserError::new(codes::SESSION_STOP_FAILED).with_detail(e))?;
-    let cfg = mutate_and_persist(&app, &state, |cfg| {
+pub async fn delete_device(app: AppHandle, id: String) -> Result<AppConfig, UserError> {
+    // 先结束该设备的会话（进程操作不占配置写入门），再删除记录。
+    let handle = app.clone();
+    let stop_id = id.clone();
+    crate::download::run_blocking(move || {
+        session::stop_and_forget(&handle, &stop_id)
+            .map_err(|e| UserError::new(codes::SESSION_STOP_FAILED).with_detail(e))
+    })
+    .await?;
+    let cfg = mutate_and_persist_async(app.clone(), move |cfg| {
         // 先取快照再删：删掉之后配置里已经没有它了，而日志要记的正是刚刚删掉的那一条。
         let snapshot = cfg.devices.iter().find(|d| d.id == id).cloned();
         if cfg.remove_device(&id) {
@@ -264,7 +285,8 @@ pub fn delete_device(
         } else {
             Err(UserError::new(codes::DEVICE_NOT_FOUND))
         }
-    })?;
+    })
+    .await?;
     publish_status(&app);
     Ok(cfg)
 }
@@ -551,13 +573,8 @@ pub(crate) fn run_captured(bin: &Path, args: &[&str], timeout: Duration) -> Resu
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    #[cfg(windows)]
-    {
-        // 探测子进程不得弹出控制台窗口。
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
+    // 探测子进程不得弹出控制台窗口。
+    crate::process::hidden(&mut cmd);
     let mut child = cmd.spawn().map_err(|e| e.to_string())?;
     let deadline = Instant::now() + timeout;
     loop {

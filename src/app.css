@@ -3208,6 +3208,29 @@ button.ext-link:hover {
   height: 17px;
   stroke: currentColor;
 }
+/* 控制器按钮配置弹窗：标题与关闭分居头部两端；关闭键略大于通用图标按钮。
+   这三条随外壳组件共享后放在全局样式里 —— 元素由 DialogShell 渲染，组件内 scoped 样式选不中。 */
+.ctrl-head {
+  justify-content: space-between;
+}
+.ctrl-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+  font-size: 14px;
+}
+.ctrl-title svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--accent-hover);
+}
+.ctrl-close {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+}
 .shell-w720 {
   width: min(720px, calc(100vw - 48px));
   max-height: calc(100dvh - 48px);
@@ -4296,47 +4319,85 @@ button.ext-link:hover {
   inset: 0;
   z-index: 60;
 }
+/* 应用参数底栏只有一颗「恢复默认」：外壳的 space-between 会把唯一按钮放到左侧，这里固定到右端。 */
+.modal.shell-sectioned .shell-foot.ap-foot {
+  justify-content: flex-end;
+}
+/* 应用内悬浮提示的统一面：页面级 ToastLayer 与弹窗 DialogToast 共用同一套 token。
+   成功 / 信息用强调色左缘，警告用中性强描边左缘，错误用 danger。 */
+.app-toast {
+  padding: 9px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+.app-toast.warning {
+  color: var(--text-dim);
+}
+.app-toast.error {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  color: var(--danger);
+}
 /* 底部悬浮提示：绝对定位叠在列表之上，不参与布局、不改变列表高度，也不拦截点击。 */
-.al-toast-host {
+.dialog-toast-stack {
   position: absolute;
   left: 18px;
   right: 18px;
   bottom: 16px;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   pointer-events: none;
   z-index: 1;
 }
-.al-toast {
+.dialog-toast-host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.dialog-toast {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   max-width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--accent-line);
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
-  color: var(--accent-text);
-  font-size: 12.5px;
-  line-height: 1.4;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  /* 提示自身接收指针事件，用于悬停暂停计时；宿主仍为 none，不挡住其余区域。 */
+  text-align: center;
+  /* 提示自身接收指针事件，用于悬停暂停计时与关闭按钮；宿主仍为 none，不挡住其余区域。 */
   pointer-events: auto;
 }
-.al-toast.warning {
-  border-color: var(--border);
-  background: var(--panel-2);
-  color: var(--text-dim);
+.dialog-toast-text {
+  min-width: 0;
 }
-.al-toast.error {
-  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
-  background: color-mix(in srgb, var(--danger) 12%, var(--panel));
-  color: var(--danger);
-  /* 错误原因通常较长：允许换行完整显示；浮层是绝对定位，不会改变页面高度。 */
-  white-space: normal;
-  word-break: break-word;
-  text-align: center;
+.dialog-toast-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  opacity: 0.65;
+  cursor: pointer;
+}
+.dialog-toast-close:hover,
+.dialog-toast-close:focus-visible {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.dialog-toast-close svg {
+  width: 14px;
+  height: 14px;
 }
 .al-list {
   flex: 1;

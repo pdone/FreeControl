@@ -9,7 +9,11 @@
  */
 const TARGET = '.modal-layer';
 
-export function portal(node: HTMLElement): { destroy(): void } {
+export function portal(
+  node: HTMLElement,
+  enabled = true,
+): { destroy(): void } {
+  if (!enabled) return { destroy() {} };
   const host = document.querySelector<HTMLElement>(TARGET) ?? document.body;
   host.appendChild(node);
   return { destroy() {} };

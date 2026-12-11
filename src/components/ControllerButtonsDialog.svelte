@@ -2,13 +2,10 @@
   // 全局控制器按钮配置：两个分组、chip flex 换行、手柄拖动排序 / 跨区启停。
   import { onDestroy, onMount } from 'svelte';
   import { createEventDispatcher } from 'svelte';
-  import { fade } from 'svelte/transition';
-  import { Gamepad2, GripVertical, X } from 'lucide-svelte';
+  import { Gamepad2, GripVertical, RotateCcw } from 'lucide-svelte';
   import { t } from '../lib/i18n';
-  import { DIALOG_FADE, DIALOG_SCALE, dialogScale } from '../lib/motion';
-  import { backdropClose } from '../lib/backdrop';
-  import { portal } from '../lib/portal';
-  import { snapY } from '../lib/snapY';
+  import DialogShell from './DialogShell.svelte';
+  import DialogToast from './DialogToast.svelte';
   import { applyControllerPrefs, config } from '../lib/store';
   import { CONTROLLER_BUTTONS } from '../lib/controllerCatalog';
   import {
@@ -26,8 +23,10 @@
 
   const dispatch = createEventDispatcher<{ close: void }>();
   let closeBtn: HTMLButtonElement;
-  let notice = '';
-  let noticeTimer: ReturnType<typeof setTimeout> | null = null;
+  type ToastKind = 'success' | 'warning' | 'error';
+  type ToastItem = { id: number; kind: ToastKind; text: string; refresh: number };
+  let toasts: ToastItem[] = [];
+  let toastSeq = 0;
   let drag: {
     id: ControllerButtonId;
     zone: Zone;
@@ -45,17 +44,24 @@
 
   $: prefs = resolveControllerPrefs($config?.controller);
 
-  function flash(text: string): void {
-    notice = text;
-    if (noticeTimer) clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => {
-      notice = '';
-      noticeTimer = null;
-    }, 2200);
+  function flash(kind: ToastKind, text: string): void {
+    const existing = toasts.find((item) => item.kind === kind && item.text === text);
+    if (existing) {
+      toasts = toasts.map((item) =>
+        item.id === existing.id ? { ...item, refresh: item.refresh + 1 } : item,
+      );
+      return;
+    }
+    toastSeq += 1;
+    toasts = [...toasts, { id: toastSeq, kind, text, refresh: 0 }].slice(-3);
   }
 
   function close(): void {
     dispatch('close');
+  }
+
+  function dismissToast(id: number): void {
+    toasts = toasts.filter((item) => item.id !== id);
   }
 
   /** 恢复第一代八键默认启用与默认排序；自动显示 / 吸附位置保持用户当前选择。 */
@@ -65,7 +71,7 @@
       enabled: [...DEFAULT_CONTROLLER_ENABLED],
       disabled: [...DEFAULT_CONTROLLER_PREFS.disabled],
     });
-    flash($t('controller.dialog.resetDone'));
+    flash('success', $t('controller.dialog.resetDone'));
   }
 
   function onKeydown(e: KeyboardEvent): void {
@@ -234,7 +240,7 @@
         targetIndex(hover.zone, hover),
       );
       if (!next) {
-        flash($t('controller.dialog.lastOne'));
+        flash('warning', $t('controller.dialog.lastOne'));
       } else {
         applyControllerPrefs(next);
       }
@@ -266,7 +272,7 @@
       e.stopPropagation();
       const toggled = toggleControllerButton(prefs, id);
       if (!toggled) {
-        flash($t('controller.dialog.lastOne'));
+        flash('warning', $t('controller.dialog.lastOne'));
       } else {
         applyControllerPrefs(toggled);
       }
@@ -281,7 +287,7 @@
       e.preventDefault();
       const toggled = toggleControllerButton(prefs, id);
       if (!toggled) {
-        flash($t('controller.dialog.lastOne'));
+        flash('warning', $t('controller.dialog.lastOne'));
       } else {
         applyControllerPrefs(toggled);
       }
@@ -298,6 +304,7 @@
     if (next) {
       applyControllerPrefs(next);
       flash(
+        'success',
         $t('controller.dialog.moved', {
           name: $t(CONTROLLER_BUTTONS[id].labelKey),
           index: target + 1,
@@ -309,44 +316,28 @@
 
   onMount(() => {
     closeBtn?.focus();
-    return () => {
-      if (noticeTimer) clearTimeout(noticeTimer);
-    };
   });
 
   onDestroy(() => {
-    if (noticeTimer) clearTimeout(noticeTimer);
     finishDrag(false);
   });
 </script>
 
 <svelte:window on:keydown={onKeydown} />
 
-<div class="overlay show" use:portal transition:fade={DIALOG_FADE} class:is-dragging={!!drag}>
-  <div class="overlay-backdrop" role="presentation" use:backdropClose={close} />
-
-  <div
-    class="modal ctrl-modal shell-sectioned shell-w560"
-    use:snapY
-    transition:dialogScale={DIALOG_SCALE}
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="ctrlDialogTitle"
-  >
-    <header class="ctrl-head shell-head" data-tauri-drag-region="deep">
-      <span class="ctrl-title" id="ctrlDialogTitle"
-        ><Gamepad2 />{$t('controller.dialog.title')}</span
-      >
-      <button
-        class="ctrl-close shell-icon-btn"
-        bind:this={closeBtn}
-        type="button"
-        aria-label={$t('controller.dialog.close')}
-        on:click={close}
-      >
-        <X />
-      </button>
-    </header>
+<DialogShell
+  modalClass="ctrl-modal shell-w560"
+  headClass="ctrl-head"
+  titleClass="ctrl-title"
+  titleId="ctrlDialogTitle"
+  labelledBy="ctrlDialogTitle"
+  dragging={!!drag}
+  closeLabel={$t('controller.dialog.close')}
+  closeButtonClass="ctrl-close"
+  bind:closeButton={closeBtn}
+  on:close={close}
+>
+  <svelte:fragment slot="title"><Gamepad2 />{$t('controller.dialog.title')}</svelte:fragment>
 
     <div class="ctrl-body shell-body">
       {#each ZONES as zone (zone)}
@@ -396,47 +387,24 @@
           {/if}
         </section>
       {/each}
+
     </div>
 
     <footer class="ctrl-foot shell-foot">
       <span>{$t('controller.dialog.hint')}</span>
       <div class="ctrl-foot-right">
-        <span class="live" aria-live="polite">{notice}</span>
         <button type="button" class="btn ghost sm" on:click={resetDefaults}>
+          <RotateCcw />
           {$t('controller.dialog.reset')}
         </button>
       </div>
     </footer>
-  </div>
-</div>
+
+    <DialogToast {toasts} onDismiss={dismissToast} />
+</DialogShell>
 
 <style>
-  /* 头部 / 体区 / 底栏的结构与间距由 .shell-head / .shell-body / .shell-foot 提供。 */
-  .ctrl-head {
-    justify-content: space-between;
-  }
-
-  .ctrl-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 650;
-    font-size: 14px;
-  }
-
-  .ctrl-title :global(svg) {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    color: var(--accent-hover);
-  }
-
-  .ctrl-close {
-    width: 30px;
-    height: 30px;
-    padding: 0;
-  }
-
+  /* 头部 / 底栏的呈现由外壳（`.shell-*` 与全局 `.ctrl-*`）提供，本段只补体区与拖拽。 */
   .ctrl-body {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -588,9 +556,4 @@
     gap: 10px;
   }
 
-  .live {
-    color: var(--accent-text);
-    min-width: 0;
-    text-align: right;
-  }
 </style>

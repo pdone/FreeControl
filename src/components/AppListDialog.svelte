@@ -1,12 +1,7 @@
 <script lang="ts">
   // 应用列表弹窗（app-list-launch）：外壳与设备参数弹窗同款，体区固定「排序 / 搜索 / 刷新」
   // 工具栏与可滚动列表。清单按设备缓存在 store（本次运行内），排序也只保持本次运行。
-  import { createEventDispatcher, onMount, onDestroy } from 'svelte';
-  import { fade, fly } from 'svelte/transition';
-  import { DIALOG_FADE, DIALOG_SCALE, dialogScale, prefersReducedMotion } from '../lib/motion';
-  import { backdropClose } from '../lib/backdrop';
-  import { portal } from '../lib/portal';
-  import { snapY } from '../lib/snapY';
+  import { createEventDispatcher, onMount } from 'svelte';
   import {
     appLists,
     appListLoading,
@@ -29,7 +24,6 @@
   import { tip } from '../lib/tooltip';
   import type { AppEntry, AppOpenMode, SortDirection } from '../lib/types';
   import {
-    X,
     Maximize2,
     Minimize2,
     RefreshCw,
@@ -45,6 +39,8 @@
     SlidersHorizontal,
   } from 'lucide-svelte';
   import AppParamsDialog from './AppParamsDialog.svelte';
+  import DialogShell from './DialogShell.svelte';
+  import DialogToast from './DialogToast.svelte';
   import HelpTip from './HelpTip.svelte';
 
   export let deviceId: string;
@@ -60,17 +56,12 @@
   let pendingKey: string | null = null;
   /** 正在编辑参数的应用；非空时叠加应用参数弹窗。 */
   let paramsTarget: AppEntry | null = null;
-  /** 底部悬浮提示：同一时刻只显示一条，新消息覆盖旧消息。 */
+  /** 底部悬浮提示：可堆叠；同内容只刷新计时，不重挂。 */
   type ToastKind = 'success' | 'warning' | 'error';
-  type Toast = { id: number; kind: ToastKind; text: string };
-  let toast: Toast | null = null;
+  type Toast = { id: number; kind: ToastKind; text: string; refresh: number };
+  let toasts: Toast[] = [];
   let toastSeq = 0;
-  let toastTimer: ReturnType<typeof setTimeout> | null = null;
   let lastLoadError: unknown = null;
-  const TOAST_SUCCESS_MS = 4000;
-  const TOAST_ERROR_MS = 6000;
-  /** 悬浮条的入场位移；减弱动效时不做位移。 */
-  const TOAST_IN = { y: prefersReducedMotion ? 0 : 8, duration: prefersReducedMotion ? 1 : 180 };
 
   type SortOption = {
     value: AppSortMode;
@@ -213,45 +204,26 @@
     dispatch('close');
   }
 
-  /** 收起当前提示并取消计时。 */
+  /** 收起全部提示。 */
   function clearToast(): void {
-    if (toastTimer) {
-      clearTimeout(toastTimer);
-      toastTimer = null;
-    }
-    toast = null;
+    toasts = [];
   }
 
-  /** 按提示类型起算自动消失计时；已有计时先取消。 */
-  function scheduleToastTimer(kind: ToastKind): void {
-    if (toastTimer) {
-      clearTimeout(toastTimer);
-      toastTimer = null;
-    }
-    toastTimer = setTimeout(() => {
-      toast = null;
-      toastTimer = null;
-    }, kind === 'error' ? TOAST_ERROR_MS : TOAST_SUCCESS_MS);
+  function dismissToast(id: number): void {
+    toasts = toasts.filter((item) => item.id !== id);
   }
 
-  /** 显示一条提示：覆盖旧提示并重新计时；错误停留更久。 */
+  /** 显示一条提示：不同内容追加为新气泡；相同内容只刷新该条计时。 */
   function showToast(kind: ToastKind, text: string): void {
-    toastSeq += 1;
-    toast = { id: toastSeq, kind, text };
-    scheduleToastTimer(kind);
-  }
-
-  /** 鼠标悬停或键盘聚焦提示时暂停自动消失。 */
-  function pauseToastTimer(): void {
-    if (toastTimer) {
-      clearTimeout(toastTimer);
-      toastTimer = null;
+    const existing = toasts.find((item) => item.kind === kind && item.text === text);
+    if (existing) {
+      toasts = toasts.map((item) =>
+        item.id === existing.id ? { ...item, refresh: item.refresh + 1 } : item,
+      );
+      return;
     }
-  }
-
-  /** 失去悬停或焦点后按完整时长重新计时。 */
-  function resumeToastTimer(): void {
-    if (toast) scheduleToastTimer(toast.kind);
+    toastSeq += 1;
+    toasts = [...toasts, { id: toastSeq, kind, text, refresh: 0 }].slice(-3);
   }
 
   function onKeydown(e: KeyboardEvent): void {
@@ -280,7 +252,6 @@
   async function open(entry: AppEntry, mode: AppOpenMode): Promise<void> {
     if (pendingKey) return;
     pendingKey = `${entry.package}:${mode}`;
-    clearToast();
     try {
       const res = await openDeviceApp(deviceId, entry.package, mode);
       // 降级提示优先于成功反馈：同一次打开只显示一条。
@@ -307,53 +278,46 @@
     if (!hasCache) void refresh(false);
   });
 
-  onDestroy(() => {
-    if (toastTimer) clearTimeout(toastTimer);
-  });
 </script>
 
 <svelte:window on:keydown={onKeydown} on:click={onWindowClick} />
 
-<div class="overlay dp-overlay app-list-overlay show" use:portal transition:fade={DIALOG_FADE}>
-  <div class="overlay-backdrop" role="presentation" use:backdropClose={close} />
-  <div
-    class="modal dp-modal app-list-modal shell-sectioned shell-w720"
-    class:expanded
-    use:snapY
-    transition:dialogScale={DIALOG_SCALE}
-    role="dialog"
-    aria-modal="true"
-    aria-label={$t('device.appList')}
-  >
-    <header class="dp-head shell-head" data-tauri-drag-region="deep">
-      <span class="dp-title">
-        <LayoutGrid />
-        <span class="dp-title-text">{$t('device.appList')}</span>
-        <HelpTip
-          title={$t('device.appList')}
-          label={$t('common.fieldHelp', { field: $t('device.appList') })}
-        >
-          <span class="fhelp-p">{$t('appList.help.main')}</span>
-          <span class="fhelp-p">{$t('appList.help.virtual')}</span>
-        </HelpTip>
-      </span>
-      <span class="dp-actions">
-        <span class="tip-host" use:tip={expanded ? $t('device.params.collapse') : $t('device.params.expand')}>
-          <button
-            class="shell-icon-btn"
-            type="button"
-            aria-label={expanded ? $t('device.params.collapse') : $t('device.params.expand')}
-            aria-pressed={expanded}
-            on:click={() => (expanded = !expanded)}
-          >
-            {#if expanded}<Minimize2 />{:else}<Maximize2 />{/if}
-          </button>
-        </span>
-        <button class="shell-icon-btn" type="button" aria-label={$t('about.close')} on:click={close}>
-          <X />
-        </button>
-      </span>
-    </header>
+<DialogShell
+  overlayClass="dp-overlay app-list-overlay"
+  modalClass="dp-modal app-list-modal shell-w720"
+  headClass="dp-head"
+  titleClass="dp-title"
+  actionsClass="dp-actions"
+  ariaLabel={$t('device.appList')}
+  expanded={expanded}
+  closeLabel={$t('about.close')}
+  on:close={close}
+>
+  <svelte:fragment slot="title">
+    <LayoutGrid />
+    <span class="dp-title-text">{$t('device.appList')}</span>
+    <HelpTip
+      title={$t('device.appList')}
+      label={$t('common.fieldHelp', { field: $t('device.appList') })}
+    >
+      <span class="fhelp-p">{$t('appList.help.main')}</span>
+      <span class="fhelp-p">{$t('appList.help.virtual')}</span>
+    </HelpTip>
+  </svelte:fragment>
+
+  <svelte:fragment slot="actions">
+    <span class="tip-host" use:tip={expanded ? $t('device.params.collapse') : $t('device.params.expand')}>
+      <button
+        class="shell-icon-btn"
+        type="button"
+        aria-label={expanded ? $t('device.params.collapse') : $t('device.params.expand')}
+        aria-pressed={expanded}
+        on:click={() => (expanded = !expanded)}
+      >
+        {#if expanded}<Minimize2 />{:else}<Maximize2 />{/if}
+      </button>
+    </span>
+  </svelte:fragment>
 
     <div class="dp-body al-body shell-body">
       <div class="al-toolbar">
@@ -431,43 +395,6 @@
         </button>
       </div>
 
-      <!-- 提示不参与布局：两条常驻 live region 叠在列表底部，只显示其中一条，不改变列表高度。 -->
-      <div class="al-toast-host" role="status" aria-live="polite" aria-atomic="true">
-        {#if toast && toast.kind !== 'error'}
-          {#key toast.id}
-            <div
-              class="al-toast {toast.kind}"
-              role="group"
-              in:fly={TOAST_IN}
-              out:fade={DIALOG_FADE}
-              on:mouseenter={pauseToastTimer}
-              on:mouseleave={resumeToastTimer}
-              on:focusin={pauseToastTimer}
-              on:focusout={resumeToastTimer}
-            >
-              {toast.text}
-            </div>
-          {/key}
-        {/if}
-      </div>
-      <div class="al-toast-host" role="alert" aria-live="assertive" aria-atomic="true">
-        {#if toast && toast.kind === 'error'}
-          {#key toast.id}
-            <div
-              class="al-toast error"
-              role="group"
-              in:fly={TOAST_IN}
-              out:fade={DIALOG_FADE}
-              on:mouseenter={pauseToastTimer}
-              on:mouseleave={resumeToastTimer}
-              on:focusin={pauseToastTimer}
-              on:focusout={resumeToastTimer}
-            >
-              {toast.text}
-            </div>
-          {/key}
-        {/if}
-      </div>
 
       <div class="al-list">
         {#if loading && !hasCache}
@@ -563,13 +490,17 @@
         {/if}
       </div>
     </div>
-  </div>
 
-  {#if paramsTarget}
-    <AppParamsDialog
-      packageName={paramsTarget.package}
-      appName={paramsTarget.name}
-      on:close={() => (paramsTarget = null)}
-    />
-  {/if}
-</div>
+    <!-- 提示锚定弹窗底部（不随体区滚动），两段 / 三段外壳保持同一底部偏移。 -->
+    <DialogToast {toasts} onDismiss={dismissToast} />
+
+  <svelte:fragment slot="overlay">
+    {#if paramsTarget}
+      <AppParamsDialog
+        packageName={paramsTarget.package}
+        appName={paramsTarget.name}
+        on:close={() => (paramsTarget = null)}
+      />
+    {/if}
+  </svelte:fragment>
+</DialogShell>

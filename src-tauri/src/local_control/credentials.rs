@@ -2,15 +2,11 @@ use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 use subtle::ConstantTimeEq;
 
 const CREDENTIAL_VERSION: u32 = 1;
 const CREDENTIAL_FILE: &str = "external-control.json";
-const TMP_PREFIX: &str = "external-control.json.";
 
 #[derive(Serialize, Deserialize)]
 pub(crate) struct StoredCredential {
@@ -63,40 +59,13 @@ pub fn load(path: &Path) -> Option<StoredCredential> {
 }
 
 pub fn save(path: &Path, token_hash: &[u8; 32], created_at: u64) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
     let stored = StoredCredential {
         version: CREDENTIAL_VERSION,
         token_hash: encode_hash(token_hash),
         created_at,
     };
     let bytes = serde_json::to_vec_pretty(&stored).map_err(|e| e.to_string())?;
-    let tmp = temp_path(path);
-    let mut options = fs::OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let mut file = options.open(&tmp).map_err(|e| e.to_string())?;
-    if let Err(e) = file.write_all(&bytes).and_then(|_| file.sync_all()) {
-        drop(file);
-        let _ = fs::remove_file(&tmp);
-        return Err(e.to_string());
-    }
-    drop(file);
-    if let Err(e) = replace_file(&tmp, path) {
-        let _ = fs::remove_file(&tmp);
-        return Err(e);
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(path, fs::Permissions::from_mode(0o600)).map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    crate::fs_atomic::write_atomic(path, &bytes, Some(0o600))
 }
 
 pub fn revoke(path: &Path) -> Result<(), String> {
@@ -108,15 +77,7 @@ pub fn revoke(path: &Path) -> Result<(), String> {
 }
 
 pub fn cleanup_stale(root: &Path) {
-    let Ok(entries) = fs::read_dir(root) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().to_string();
-        if name.starts_with(TMP_PREFIX) && name.ends_with(".tmp") {
-            let _ = fs::remove_file(entry.path());
-        }
-    }
+    crate::fs_atomic::cleanup_stale(root, CREDENTIAL_FILE);
 }
 
 pub fn generate_token() -> String {
@@ -171,41 +132,10 @@ fn base64url(bytes: &[u8]) -> String {
     out
 }
 
-fn temp_path(path: &Path) -> PathBuf {
-    static SEQ: AtomicU64 = AtomicU64::new(0);
-    let seq = SEQ.fetch_add(1, Ordering::Relaxed);
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    path.with_file_name(format!(
-        "{}.{}-{}-{}.tmp",
-        TMP_PREFIX,
-        std::process::id(),
-        nanos,
-        seq
-    ))
-}
-
-fn replace_file(from: &Path, to: &Path) -> Result<(), String> {
-    let mut last = String::new();
-    for attempt in 0..3 {
-        match fs::rename(from, to) {
-            Ok(()) => return Ok(()),
-            Err(e) => {
-                last = e.to_string();
-                if attempt < 2 {
-                    std::thread::sleep(std::time::Duration::from_millis(20));
-                }
-            }
-        }
-    }
-    Err(last)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     fn temp_dir(tag: &str) -> PathBuf {
         let nanos = SystemTime::now()

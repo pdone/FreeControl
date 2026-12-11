@@ -1193,14 +1193,9 @@ fn spawn_child(
         // 故两条路径都指过去 —— 否则 scrcpy 会去用系统里另一个 adb，甚至根本找不到。
         .env("ADB", cwd.join(assets::ADB_BIN))
         .env("PATH", child_path(cwd));
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        // 不弹控制台窗口：日志已由管道接管。scrcpy.exe 是控制台应用，缺这个标志会在
-        // 投屏窗口旁边多出一个黑色控制台。
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
+    // 不弹控制台窗口：日志已由管道接管。scrcpy.exe 是控制台应用，缺这个标志会在
+    // 投屏窗口旁边多出一个黑色控制台。
+    crate::process::hidden(&mut cmd);
     let mut child = cmd.spawn().map_err(|e| format!("启动 scrcpy 失败：{e}"))?;
     let log: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     if let Some(out) = child.stdout.take() {

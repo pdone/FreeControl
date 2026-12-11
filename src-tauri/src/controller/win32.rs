@@ -5,8 +5,10 @@
 
 use super::*;
 use crate::session::{window_frame_insets, Area};
+use std::collections::{HashMap, HashSet};
 use std::mem::size_of;
-use std::time::Duration;
+use std::sync::{Condvar, Mutex};
+use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows_sys::Win32::Graphics::Gdi::{
     ClientToScreen, GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
@@ -20,16 +22,61 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 /// 控制器可见时用 ~60Hz 跟手；不可见时退到 80ms，避免空闲时持续高频轮询。
 const TRACK_ACTIVE: Duration = Duration::from_millis(16);
 const TRACK_IDLE: Duration = Duration::from_millis(80);
+/// 没有任何控制器窗口时的等待：唤醒器会立即打断，超时只作兜底。
+const TRACK_IDLE_WAIT: Duration = Duration::from_millis(500);
+/// 解析不到投屏窗口时，同一会话最多每 500ms 枚举一次顶层窗口。
+const FIND_BACKOFF: Duration = Duration::from_millis(500);
+
+/// 跟踪线程的唤醒器：reconcile 改变控制器集合 / 锁定态后通知，避免空闲时按固定频率轮询。
+static WAKE_GEN: Mutex<u64> = Mutex::new(0);
+static WAKE_CONDVAR: Condvar = Condvar::new();
+
+pub fn notify_tracker() {
+    let mut generation = WAKE_GEN.lock().unwrap_or_else(|e| e.into_inner());
+    *generation = generation.wrapping_add(1);
+    WAKE_CONDVAR.notify_all();
+}
+
+fn current_generation() -> u64 {
+    *WAKE_GEN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// 等到 generation 变化或超时；返回最新的 generation。
+fn wait_for_wake(seen: u64, timeout: Duration) -> u64 {
+    let mut generation = WAKE_GEN.lock().unwrap_or_else(|e| e.into_inner());
+    if *generation == seen {
+        let (next, _) = WAKE_CONDVAR
+            .wait_timeout(generation, timeout)
+            .unwrap_or_else(|e| e.into_inner());
+        generation = next;
+    }
+    *generation
+}
+
+struct TickResult {
+    /// 是否有控制器处于可见跟随状态。
+    active: bool,
+    /// 是否还有控制器窗口需要跟踪。
+    has_windows: bool,
+}
 
 pub fn start_tracker(app: AppHandle) {
-    std::thread::spawn(move || loop {
-        let active = tick(&app);
-        std::thread::sleep(if active { TRACK_ACTIVE } else { TRACK_IDLE });
+    std::thread::spawn(move || {
+        let mut next_find: HashMap<String, Instant> = HashMap::new();
+        let mut seen = current_generation();
+        loop {
+            let ticked = tick(&app, &mut next_find);
+            if ticked.has_windows {
+                std::thread::sleep(if ticked.active { TRACK_ACTIVE } else { TRACK_IDLE });
+            } else {
+                seen = wait_for_wake(seen, TRACK_IDLE_WAIT);
+            }
+        }
     });
 }
 
-/// 返回是否有控制器处于可见跟随状态。
-fn tick(app: &AppHandle) -> bool {
+/// 跟踪一轮；`next_find` 记录每个会话下一次允许枚举顶层窗口的时刻。
+fn tick(app: &AppHandle, next_find: &mut HashMap<String, Instant>) -> TickResult {
     let state = app.state::<AppState>();
     // 注意锁顺序：先配置、后控制器。reconcile 也是这个顺序，避免互相等待。
     let (prefs, ui_scale) = {
@@ -45,8 +92,15 @@ fn tick(app: &AppHandle) -> bool {
         (c.windows.values().cloned().collect::<Vec<_>>(), c.locked)
     };
     if entries.is_empty() {
-        return false;
+        next_find.clear();
+        return TickResult {
+            active: false,
+            has_windows: false,
+        };
     }
+    // 会话结束后清掉它的退避记录，避免表随已结束会话增长。
+    let live: HashSet<&str> = entries.iter().map(|e| e.session_id.as_str()).collect();
+    next_find.retain(|id, _| live.contains(id.as_str()));
     let mut active = false;
 
     for mut entry in entries {
@@ -60,14 +114,29 @@ fn tick(app: &AppHandle) -> bool {
         };
 
         let scrcpy_hwnd = match entry.scrcpy_hwnd {
-            Some(hwnd) if is_window(hwnd as HWND) => hwnd,
+            Some(hwnd) if is_window(hwnd as HWND) => {
+                next_find.remove(&entry.session_id);
+                hwnd
+            }
             _ => {
-                let found = find_window_for_pid(entry.pid);
-                let mut c = state.controller.lock().unwrap();
-                if let Some(w) = c.windows.get_mut(&entry.session_id) {
-                    w.scrcpy_hwnd = found;
+                let now = Instant::now();
+                let due = next_find
+                    .get(&entry.session_id)
+                    .map_or(true, |at| now.duration_since(*at) >= FIND_BACKOFF);
+                if !due {
+                    0
+                } else {
+                    next_find.insert(entry.session_id.clone(), now);
+                    let found = find_window_for_pid(entry.pid);
+                    if found.is_some() {
+                        next_find.remove(&entry.session_id);
+                    }
+                    let mut c = state.controller.lock().unwrap();
+                    if let Some(w) = c.windows.get_mut(&entry.session_id) {
+                        w.scrcpy_hwnd = found;
+                    }
+                    found.unwrap_or(0)
                 }
-                found.unwrap_or(0)
             }
         };
 
@@ -150,7 +219,10 @@ fn tick(app: &AppHandle) -> bool {
             }
         }
     }
-    active
+    TickResult {
+        active,
+        has_windows: true,
+    }
 }
 
 fn mark_tracked(

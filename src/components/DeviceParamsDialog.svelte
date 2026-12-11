@@ -12,11 +12,6 @@
   // 扩大是组件内的状态，随组件销毁复位 —— 父级用 `{#if}` 挂载本组件，因此「每次打开
   // 都回到常态」由挂载/卸载保证，不靠额外的事件去重置（design D4）。
   import { createEventDispatcher } from 'svelte';
-  import { fade } from 'svelte/transition';
-  import { DIALOG_FADE, DIALOG_SCALE, dialogScale } from '../lib/motion';
-  import { backdropClose } from '../lib/backdrop';
-  import { portal } from '../lib/portal';
-  import { snapY } from '../lib/snapY';
   import {
     defaults,
     devices,
@@ -35,8 +30,9 @@
   import { t } from '../lib/i18n';
   import { validationText } from '../lib/paramText';
   import { tip } from '../lib/tooltip';
+  import DialogShell from './DialogShell.svelte';
   import ParamField from './ParamField.svelte';
-  import { X, Maximize2, Minimize2, SlidersHorizontal, AlertTriangle, Terminal } from 'lucide-svelte';
+  import { Maximize2, Minimize2, SlidersHorizontal, AlertTriangle, Terminal } from 'lucide-svelte';
 
   export let deviceId: string;
 
@@ -157,52 +153,47 @@
 
 <svelte:window on:keydown={onKeydown} />
 
-<div class="overlay dp-overlay show" use:portal transition:fade={DIALOG_FADE}>
-  <div class="overlay-backdrop" role="presentation" use:backdropClose={close} />
+<DialogShell
+  overlayClass="dp-overlay"
+  modalClass="dp-modal shell-w720"
+  headClass="dp-head"
+  titleClass="dp-title"
+  actionsClass="dp-actions"
+  ariaLabel={device ? $t('device.overrideTitle', { alias: device.alias }) : $t('device.params')}
+  expanded={expanded}
+  closeLabel={$t('about.close')}
+  on:close={close}
+>
+  <svelte:fragment slot="title">
+    <SlidersHorizontal />
+    <span class="dp-title-text">{$t('device.overrideTitle', { alias: device?.alias ?? '' })}</span>
+  </svelte:fragment>
 
-  <div
-    class="modal dp-modal shell-sectioned shell-w720"
-    class:expanded
-    use:snapY
-    transition:dialogScale={DIALOG_SCALE}
-    role="dialog"
-    aria-modal="true"
-    aria-label={device ? $t('device.overrideTitle', { alias: device.alias }) : $t('device.params')}
-  >
-    <header class="dp-head shell-head" data-tauri-drag-region="deep">
-      <span class="dp-title">
-        <SlidersHorizontal />
-        <span class="dp-title-text">{$t('device.overrideTitle', { alias: device?.alias ?? '' })}</span>
-      </span>
+  <svelte:fragment slot="actions">
+    <label class="switch dp-switch" use:tip={$t('device.overrideTip')}>
+      <input type="checkbox" checked={enabled} on:change={onToggleEnabled} />
+      <span class="slider"></span>
+    </label>
 
-      <span class="dp-actions">
-        <label class="switch dp-switch" use:tip={$t('device.overrideTip')}>
-          <input type="checkbox" checked={enabled} on:change={onToggleEnabled} />
-          <span class="slider"></span>
-        </label>
+    <span
+      class="tip-host"
+      use:tip={expanded ? $t('device.params.collapse') : $t('device.params.expand')}
+    >
+      <button
+        class="shell-icon-btn"
+        aria-label={expanded ? $t('device.params.collapse') : $t('device.params.expand')}
+        aria-pressed={expanded}
+        on:click={() => (expanded = !expanded)}
+      >
+        {#if expanded}<Minimize2 />{:else}<Maximize2 />{/if}
+      </button>
+    </span>
+  </svelte:fragment>
 
-        <span
-          class="tip-host"
-          use:tip={expanded ? $t('device.params.collapse') : $t('device.params.expand')}
-        >
-          <button
-            class="shell-icon-btn"
-            aria-label={expanded ? $t('device.params.collapse') : $t('device.params.expand')}
-            aria-pressed={expanded}
-            on:click={() => (expanded = !expanded)}
-          >
-            {#if expanded}<Minimize2 />{:else}<Maximize2 />{/if}
-          </button>
-        </span>
-
-        <button class="shell-icon-btn" aria-label={$t('about.close')} on:click={close}><X /></button>
-      </span>
-    </header>
-
-    <!-- 取值已保留必须有文字说明：只靠字段变灰既可读作「已禁用」也可读作「已清空」（design D8）。 -->
-    {#if !enabled && keptCount > 0}
-      <div class="dp-note">{$t('device.params.disabledNote')}</div>
-    {/if}
+  <!-- 取值已保留必须有文字说明：只靠字段变灰既可读作「已禁用」也可读作「已清空」（design D8）。 -->
+  {#if !enabled && keptCount > 0}
+    <div class="dp-note">{$t('device.params.disabledNote')}</div>
+  {/if}
 
     <div
       class="dp-body shell-body"
@@ -245,5 +236,4 @@
         </span>
       {/if}
     </footer>
-  </div>
-</div>
+</DialogShell>

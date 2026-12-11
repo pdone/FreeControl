@@ -12,8 +12,8 @@
 //! 4. 启动时清理残留的临时文件与备份。
 
 use crate::download::{
-    self, AttemptError, AttemptFailure, Channel, ChannelMemory, InstallCtl, resolve_channels,
-    usable_channels,
+    self, AttemptError, AttemptFailure, Channel, ChannelMemory, InstallCtl, record_attempt_error,
+    resolve_channels, usable_channels,
 };
 use crate::ui_message::ChannelView;
 use crate::{config, logger, scrcpy, session, shell, AppState};
@@ -484,28 +484,6 @@ fn unix_timestamp() -> u128 {
         .unwrap_or(0)
 }
 
-/// 把一次通道尝试的失败记入通道记忆与失败清单。
-///
-/// `Switched` 是用户主动跳过，只记「手动跳过」—— 既不进失败清单，也不写成
-/// 「无法建立连接」；`Canceled` 由调用方提前返回，这里不处理。
-fn record_attempt_error(
-    memory: &Mutex<ChannelMemory>,
-    failures: &mut Vec<String>,
-    channel: &Channel,
-    error: AttemptError,
-) {
-    match error {
-        AttemptError::Switched => memory.lock().unwrap().mark_skipped(channel),
-        AttemptError::Failure(failure) => {
-            if failure.unreachable {
-                memory.lock().unwrap().mark_unreachable(channel);
-            }
-            failures.push(format!("{}：{}", channel.label(), failure.reason));
-        }
-        AttemptError::Canceled => {}
-    }
-}
-
 /// 全部通道都没成功时的可读原因：一条失败都没有只可能是用户把通道都跳过了，
 /// 不能拼成一句空的失败列表。应用更新没有运行环境页的「手动放置」兜底。
 fn download_failure_reason(failures: &[String]) -> String {
@@ -569,10 +547,7 @@ async fn download_update(
         emit_progress(app, "download", 0, channel);
         let mut last_percent: i32 = -1;
         let result = download::download_to_file(&client, &url, &tmp, &ctl, |done, total| {
-            let percent = match total {
-                Some(t) if t > 0 => ((done * 100) / t) as i32,
-                _ => -1,
-            };
+            let percent = download::progress_percent(done, total);
             if percent == last_percent {
                 return;
             }

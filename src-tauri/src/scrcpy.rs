@@ -246,13 +246,8 @@ pub(crate) fn compare_versions(a: &str, b: &str) -> Option<Ordering> {
 ///
 /// 与 `probe_version` 拆开，使「执行真实进程 → 解析输出」这一步可被独立验证。
 fn read_version(cmd: &mut Command) -> Option<String> {
-    #[cfg(windows)]
-    {
-        // 探测子进程不得弹出控制台窗口。
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
+    // 探测子进程不得弹出控制台窗口。
+    crate::process::hidden(cmd);
     let out = cmd.output().ok()?;
     let stdout = String::from_utf8_lossy(&out.stdout);
     if let Some(v) = parse_version_output(&stdout) {

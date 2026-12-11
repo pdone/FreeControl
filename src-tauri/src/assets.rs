@@ -17,7 +17,7 @@ use crate::AppState;
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager};
 
 /// adb 可执行文件名。adb **不随 exe 分发**，而是由 scrcpy 发布包一并提供（proposal Impact）。
 pub const ADB_BIN: &str = if cfg!(windows) { "adb.exe" } else { "adb" };
@@ -117,27 +117,31 @@ pub fn get_env_status(app: AppHandle) -> Result<EnvStatus, String> {
 /// 安装进行中不允许修改 —— 本次获取的目标目录在开始时已经解析，中途换目录会让
 /// 「下载到 A、替换到 B」这种状态出现。
 #[tauri::command]
-pub fn set_scrcpy_dir(
+pub async fn set_scrcpy_dir(
     app: AppHandle,
-    state: State<'_, AppState>,
     path: Option<String>,
 ) -> Result<AppConfig, UserError> {
-    let install_in_flight = state.install.lock().unwrap().is_some();
-    let pending_confirmation = state.pending.lock().unwrap().is_some();
-    ensure_dir_change_allowed(install_in_flight, pending_confirmation)
-        .map_err(|e| UserError::new(codes::ENV_DIR_LOCKED).with_detail(e))?;
-    let normalized = normalize_custom_dir(path)
-        .map_err(|e| UserError::new(codes::ENV_INVALID_DIR).with_detail(e))?;
-    // 持锁完成读改写：目录保存不能覆盖同时发生的设备排序或最近启动时间。
-    crate::config::update_config_file(
-        &app,
-        state.inner(),
-        |cfg| {
-            cfg.scrcpy_dir = normalized.clone();
-            Ok(())
-        },
-        |e| UserError::new(codes::CONFIG_SAVE_FAILED).with_detail(e),
-    )
+    let handle = app.clone();
+    crate::config::with_config_write(move || {
+        let state = handle.state::<AppState>();
+        let install_in_flight = state.install.lock().unwrap().is_some();
+        let pending_confirmation = state.pending.lock().unwrap().is_some();
+        ensure_dir_change_allowed(install_in_flight, pending_confirmation)
+            .map_err(|e| UserError::new(codes::ENV_DIR_LOCKED).with_detail(e))?;
+        let normalized = normalize_custom_dir(path)
+            .map_err(|e| UserError::new(codes::ENV_INVALID_DIR).with_detail(e))?;
+        // 持锁完成读改写：目录保存不能覆盖同时发生的设备排序或最近启动时间。
+        crate::config::update_config_file(
+            &handle,
+            state.inner(),
+            |cfg| {
+                cfg.scrcpy_dir = normalized.clone();
+                Ok(())
+            },
+            |e| UserError::new(codes::CONFIG_SAVE_FAILED).with_detail(e),
+        )
+    })
+    .await
 }
 
 fn ensure_dir_change_allowed(

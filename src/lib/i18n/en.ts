@@ -688,6 +688,7 @@ export const en: Record<MessageKey, string> = {
   "appParams.enableTip": "When enabled, applies only to Open in new window",
   "appParams.disabledNote": "App parameters off · values kept",
   "appParams.reset": "Reset to defaults",
+  "appParams.resetDone": "Defaults restored",
   "appParams.resetTip": "Clear all parameters for this app and fall back to device and global parameters",
   "device.controller": "Controller",
   "device.controllerShowTip": "Show the floating controller for this device",
@@ -936,6 +937,8 @@ export const en: Record<MessageKey, string> = {
     "All proxy addresses were deleted; downloads will use GitHub direct only.",
   "environment.proxyPlaceholder": "https://your-proxy.example",
   "environment.addProxy": "Add",
+  "environment.proxyAdded": "Proxy address added",
+  "environment.proxyRemoved": "Proxy address removed",
   "environment.proxyHint":
     "Downloads fall back in list order: GitHub direct first, then the proxy addresses below.",
   "environment.dirOpened": "Opened the folder in your file manager",

@@ -404,32 +404,28 @@ where
         match run(channel).await {
             Ok(value) => return Ok((value, channel.clone())),
             Err(AttemptError::Canceled) => return Err(InstallAbort::Canceled),
-            Err(AttemptError::Switched) => {
-                logger::info(
-                    "env",
-                    format!("用户切换通道：跳过「{label}」（不计为失败）"),
-                );
-                // 「太慢」不是「连不上」：单独记一类，且不计入失败原因（design D4）。
-                memory.lock().unwrap().mark_skipped(channel);
-            }
-            Err(AttemptError::Failure(failure)) => {
-                logger::warn(
-                    "env",
-                    format!(
-                        "通道「{label}」失败：{}{}",
-                        failure.reason,
-                        if failure.unreachable {
-                            "（本次运行内不再尝试该通道）"
-                        } else {
-                            ""
-                        }
+            Err(error) => {
+                match &error {
+                    AttemptError::Switched => logger::info(
+                        "env",
+                        format!("用户切换通道：跳过「{label}」（不计为失败）"),
                     ),
-                );
-                // 锁只在这一次极短临界区持有 —— 绝不跨网络请求持锁（design D5）。
-                if failure.unreachable {
-                    memory.lock().unwrap().mark_unreachable(channel);
+                    AttemptError::Failure(failure) => logger::warn(
+                        "env",
+                        format!(
+                            "通道「{label}」失败：{}{}",
+                            failure.reason,
+                            if failure.unreachable {
+                                "（本次运行内不再尝试该通道）"
+                            } else {
+                                ""
+                            }
+                        ),
+                    ),
+                    AttemptError::Canceled => {}
                 }
-                failures.push(format!("{}：{}", channel.label(), failure.reason));
+                // 锁只在这一次极短临界区持有 —— 绝不跨网络请求持锁（design D5）。
+                record_attempt_error(memory, &mut failures, channel, error);
             }
         }
     }
@@ -536,6 +532,36 @@ impl AttemptFailure {
     /// 通道本身可用，**不得**记入记忆（design D2）。
     fn body_reason(reason: String) -> Self {
         classify_failure(FailureStage::Body, false, false, reason)
+    }
+}
+
+/// 下载进度百分比：总量未知或非正时返回 -1，由调用方决定是否按 0 展示。
+pub(crate) fn progress_percent(done: u64, total: Option<u64>) -> i32 {
+    match total {
+        Some(t) if t > 0 => ((done * 100) / t) as i32,
+        _ => -1,
+    }
+}
+
+/// 把一次通道尝试的失败记入通道记忆与失败清单。
+///
+/// `Switched` 是用户主动跳过，只记「手动跳过」—— 既不进失败清单，也不写成
+/// 「无法建立连接」；`Canceled` 由调用方提前返回，这里不处理。
+pub(crate) fn record_attempt_error(
+    memory: &Mutex<ChannelMemory>,
+    failures: &mut Vec<String>,
+    channel: &Channel,
+    error: AttemptError,
+) {
+    match error {
+        AttemptError::Switched => memory.lock().unwrap().mark_skipped(channel),
+        AttemptError::Failure(failure) => {
+            if failure.unreachable {
+                memory.lock().unwrap().mark_unreachable(channel);
+            }
+            failures.push(format!("{}：{}", channel.label(), failure.reason));
+        }
+        AttemptError::Canceled => {}
     }
 }
 
@@ -1758,10 +1784,7 @@ async fn download_and_verify(
             let mut last_percent: i32 = -1;
             async move {
                 download_to_file(client, &url, archive_path, ctl, |done, total| {
-                    let percent = match total {
-                        Some(t) if t > 0 => ((done * 100) / t) as i32,
-                        _ => -1,
-                    };
+                    let percent = progress_percent(done, total);
                     if percent == last_percent {
                         return;
                     }
@@ -2096,35 +2119,37 @@ fn remove_proxy(cfg: &mut config::AppConfig, url: &str) -> Result<(), UserError>
 /// 追加代理地址：没有「内置项」这一类可对照 —— 出厂默认地址就在同一个列表里、
 /// 走同一条路径（design D9）。
 #[tauri::command]
-pub fn add_proxy_address(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    url: String,
-) -> Result<ProxyList, UserError> {
-    config::update_config_file(
-        &app,
-        state.inner(),
-        |cfg| push_proxy(cfg, &url),
-        |e| UserError::new(codes::CONFIG_SAVE_FAILED).with_detail(e),
-    )?;
-    // 只改一处配置即可生效：通道列表每次下载时按配置现算。
-    Ok(proxy_list(&state))
+pub async fn add_proxy_address(app: AppHandle, url: String) -> Result<ProxyList, UserError> {
+    let handle = app.clone();
+    crate::config::with_config_write(move || {
+        let state = handle.state::<AppState>();
+        config::update_config_file(
+            &handle,
+            state.inner(),
+            |cfg| push_proxy(cfg, &url),
+            |e| UserError::new(codes::CONFIG_SAVE_FAILED).with_detail(e),
+        )?;
+        // 只改一处配置即可生效：通道列表每次下载时按配置现算。
+        Ok::<ProxyList, UserError>(proxy_list(&state))
+    })
+    .await
 }
 
 /// 删除代理地址（design D9）。
 #[tauri::command]
-pub fn remove_proxy_address(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    url: String,
-) -> Result<ProxyList, UserError> {
-    config::update_config_file(
-        &app,
-        state.inner(),
-        |cfg| remove_proxy(cfg, &url),
-        |e| UserError::new(codes::CONFIG_SAVE_FAILED).with_detail(e),
-    )?;
-    Ok(proxy_list(&state))
+pub async fn remove_proxy_address(app: AppHandle, url: String) -> Result<ProxyList, UserError> {
+    let handle = app.clone();
+    crate::config::with_config_write(move || {
+        let state = handle.state::<AppState>();
+        config::update_config_file(
+            &handle,
+            state.inner(),
+            |cfg| remove_proxy(cfg, &url),
+            |e| UserError::new(codes::CONFIG_SAVE_FAILED).with_detail(e),
+        )?;
+        Ok::<ProxyList, UserError>(proxy_list(&state))
+    })
+    .await
 }
 
 /// 检查更新（tasks 4.9）：查询官方最新发布版本并与已安装版本比较。

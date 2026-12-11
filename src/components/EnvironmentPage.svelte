@@ -33,6 +33,7 @@
     proxies,
     addProxy,
     removeProxy,
+    pushToast,
   } from '../lib/store';
   import { openScrcpyDir, checkUpdate } from '../lib/api';
   import { installRunning, installError, runInstall } from '../lib/install';
@@ -60,19 +61,6 @@
   // ── scrcpy 运行环境状态（tasks 3.2 / 3.3 / 3.4）──
   // 就绪与否一律取后端下发的 envStatus，前端不做文件检查、不拼目录路径。
   let checking = false;
-  // 瞬时反馈只存文案键（与需要拼列表的字段），渲染时才翻译：切换语言后已显示的反馈跟着变。
-  interface FlashMessage {
-    key: MessageKey;
-    missing?: string[];
-  }
-  let flashMsg: FlashMessage | null = null;
-  let flashCls = '';
-  let flashTimer: ReturnType<typeof setTimeout> | null = null;
-  $: flashText = flashMsg
-    ? $t(flashMsg.key, {
-        missing: (flashMsg.missing ?? []).join($t('common.commaSeparator')),
-      })
-    : '';
 
   // ── 版本获取入口（spec「运行环境版本获取入口」）──
   // 两个入口（bestFit / latest）触发后都直接开始，MUST NOT 二次确认 ——
@@ -126,6 +114,7 @@
     try {
       await addProxy(newProxy);
       newProxy = '';
+      pushToast('info', $t('environment.proxyAdded'));
     } catch (e) {
       proxyErr = e;
     }
@@ -135,6 +124,7 @@
     proxyErr = null;
     try {
       await removeProxy(url);
+      pushToast('info', $t('environment.proxyRemoved'));
     } catch (e) {
       proxyErr = e;
     }
@@ -184,28 +174,23 @@
   // 进度块与「下载通道」那行的全部逻辑（含已耗时心跳）都在 `DownloadProgress.svelte` ——
   // 引导不再就地下载后，全仓只有本页这一个使用方。
 
-  function setFlash(key: MessageKey, cls = '', missing?: string[]): void {
-    flashMsg = { key, missing };
-    flashCls = cls;
-    if (flashTimer) clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => {
-      flashMsg = null;
-      flashCls = '';
-    }, 2800);
-  }
-
   async function recheck(): Promise<void> {
     checking = true;
     try {
       await refreshEnv();
       if ($envStatus?.ready) {
-        setFlash('environment.rechecked', 'connected');
+        pushToast('info', $t('environment.rechecked'));
       } else {
-        setFlash('environment.stillMissing', 'offline', $envStatus?.missing ?? []);
+        pushToast(
+          'info',
+          $t('environment.stillMissing', {
+            missing: ($envStatus?.missing ?? []).join($t('common.commaSeparator')),
+          }),
+        );
       }
     } catch (e) {
       console.error('重新检测失败', e);
-      setFlash('environment.recheckFailed', 'offline');
+      pushToast('error', $t('environment.recheckFailed'), 6000);
     } finally {
       checking = false;
     }
@@ -237,10 +222,10 @@
   async function openDir() {
     try {
       await openScrcpyDir();
-      setFlash('environment.dirOpened', 'connected');
+      pushToast('info', $t('environment.dirOpened'));
     } catch (e) {
       console.error('打开目录失败', e);
-      setFlash('environment.dirOpenFailed', 'offline');
+      pushToast('error', $t('environment.dirOpenFailed'), 6000);
     }
   }
 
@@ -277,7 +262,7 @@
     try {
       await updateScrcpyDir(value === '' ? null : value);
       dirDirty = false;
-      setFlash(value === '' ? 'environment.dirRestored' : 'environment.dirChanged', 'connected');
+      pushToast('info', $t(value === '' ? 'environment.dirRestored' : 'environment.dirChanged'));
     } catch (e) {
       dirErr = e;
     } finally {
@@ -432,7 +417,6 @@
               : $t('environment.viewReason')}
           </button>
         {/if}
-        <span class="status-text {flashCls}">{flashText}</span>
       </div>
       <div class="hint">{$t('environment.statusHint')}</div>
       {#if reasonOpen}
