@@ -832,9 +832,14 @@
     .btn.params-on:hover::after { transform: none; }
   }
   .btn:disabled { opacity: .4; cursor: not-allowed; }
+  /* 控制器入口处于「显示中」：与产品 .btn.controller-on 同值，用强调色软底 + 描边区分。 */
+  .btn.controller-on { color: var(--accent-text); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
+  .btn.controller-on:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
   /* 带 `hidden` 的按钮必须显式关掉显示：通用 `.hidden`（更靠前、同权重）会被本块的
      `display: inline-flex` 盖掉，`hidden` 就成了摆设（同 `.dev-params.hidden` 那条的由来）。 */
   .btn.hidden { display: none; }
+  /* 只给读屏的播报位（与产品 .sr-only 同值）：排序切换等结果不再占用可见行。 */
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
   .ov-empty { font-size: 12px; color: var(--text-faint); }
 
@@ -1012,8 +1017,9 @@
   .lock-submit { justify-content: center; margin-top: 4px; }
   .lock-input-wrap { position: relative; width: 100%; }
   .lock-input { padding-right: 34px; }
-  /* 访问控制卡片：整行宽，卡内左右两栏；与产品 SettingsPage 的 access-grid 同值。 */
-  .access-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+  /* 访问控制卡片：「控制器 + 访问控制」并排各占一列后，卡内改为单列，
+     避免半宽里再分两栏；与产品 SettingsPage 的 access-grid 同值。 */
+  .access-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .access-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .access-input-wrap { position: relative; flex: 1 1 180px; min-width: 0; }
   .access-input { width: 100%; box-sizing: border-box; padding: 9px 34px 9px 11px; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-family: inherit; font-size: 13px; outline: none; transition: border-color .12s; }
@@ -1036,7 +1042,7 @@
   .modal code { background: var(--code-bg); padding: 2px 6px; border-radius: 5px; color: var(--accent-text); font-size: 12px; }
 
   /* ---------- 设备页显示设置弹窗（device-page-display-settings）----------
-     七个入口原型按区域分组；点芯片只切换显隐，不执行业务动作。
+     八个入口原型按区域分组；点芯片只切换显隐，不执行业务动作。
      显隐用睁眼/闭眼 + 实线/灰虚线 + 明度共同表达，不占用 success 状态色。 */
   .overlay.ds-overlay { padding: 24px; box-sizing: border-box; }
   .overlay.ds-overlay.show { animation: about-fade-in .16s ease both; }
@@ -1158,17 +1164,31 @@
   .al-actions .btn { padding: 4px 8px; font-size: 12px; }
   .al-state { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 28px 12px; color: var(--text-dim); font-size: 13px; text-align: center; }
   .app-list-modal .status-spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; border-radius: 50%; animation: update-spin 1.1s linear infinite; }
+  /* 应用内轻提示统一面：页面级 ToastLayer 与弹窗气泡共用同一套取值（与产品 .app-toast 同值），
+     中性面、无左侧色带、可换行。 */
+  .app-toast { padding: 9px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--text); font: inherit; font-size: 13px; line-height: 1.5; box-shadow: 0 8px 20px rgba(0, 0, 0, .28); overflow-wrap: anywhere; }
+  .app-toast.warning { color: var(--text-dim); }
+  .app-toast.error { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); color: var(--danger); }
+  @keyframes app-toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .dialog-toast.app-toast.enter { animation: app-toast-in 180ms ease both; }
+  @media (prefers-reduced-motion: reduce) { .dialog-toast.app-toast.enter { animation: none; } }
   /* 底部悬浮提示：绝对定位叠在列表之上，不参与布局、不改变列表高度，也不拦截点击。 */
-  .al-toast-host { position: absolute; left: 20px; right: 20px; bottom: 16px; display: flex; justify-content: center; pointer-events: none; z-index: 1; }
-  .al-toast-host[hidden] { display: none; }
+  .al-toast-stack { position: absolute; left: 18px; right: 18px; bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; z-index: 1; }
+  .al-toast-host { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+  .al-toast-host:empty { display: none; }
+  .dialog-toast { position: relative; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; text-align: center; pointer-events: auto; }
+  .dialog-toast-text { min-width: 0; }
+  .dialog-toast-close { flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 2px; border: 0; border-radius: 4px; background: none; color: inherit; opacity: .65; cursor: pointer; }
+  .dialog-toast-close:hover, .dialog-toast-close:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); }
+  .dialog-toast-close svg { width: 14px; height: 14px; stroke: currentColor; }
+  /* 页面级气泡：定位于应用底部命令条之上，点击气泡关闭；宿主不拦截其余区域的点击。 */
+  .page-toast-layer { position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 400; pointer-events: none; }
+  .page-toast { max-width: min(560px, calc(100vw - 64px)); text-align: left; pointer-events: auto; cursor: pointer; font-family: inherit; }
   /* 应用参数弹窗（config ㊶）：第三级弹窗，叠在应用列表弹窗之上。
      绝对定位于应用列表遮罩内，取高于帮助面板 45 / 入口 46 的层叠值；
      外壳、三区结构与控件全部复用设备参数弹窗的既有类与取值。 */
   .overlay.ap-overlay { position: absolute; inset: 0; padding: 24px; box-sizing: border-box; z-index: 60; }
   .ap-foot { justify-content: flex-end; gap: 12px; }
-  .al-toast { position: relative; max-width: 100%; padding: 8px 12px; border: 1px solid var(--accent-line); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); color: var(--accent-text); font-size: 12.5px; line-height: 1.4; box-shadow: 0 8px 20px rgba(0, 0, 0, .28); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: auto; }
-  .al-toast.warning { border-color: var(--border); background: var(--panel-2); color: var(--text-dim); }
-  .al-toast.error { border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: color-mix(in srgb, var(--danger) 12%, var(--panel)); color: var(--danger); white-space: normal; word-break: break-word; text-align: center; }
   @media (prefers-reduced-motion: reduce) {
     .app-list-modal .status-spinner, .app-list-modal .al-refresh.busy svg { animation: none; }
   }
@@ -1302,6 +1322,7 @@
       <!-- ============ 设备（管理 + 连接合并） ============ -->
       <section class="section active" id="sec-devices">
         <div class="sec-head"><h2>设备</h2><p>为每台设备设置别名并映射到连接标识（USB 为 serial，WiFi 为 IP:端口），查看实时状态。</p></div>
+        <span class="sr-only" id="devNotice" aria-live="polite"></span>
         <div class="dev-toolbar">
           <button class="btn sm primary" id="addDeviceBtn"><i data-lucide="plus"></i>添加设备</button>
           <button class="btn sm" id="connAll" data-tip="连接所有在线且未连接的设备（离线设备不会被尝试连接）"><i data-lucide="zap"></i>全部连接</button>
@@ -1326,8 +1347,6 @@
             <button class="dev-display-settings" type="button" id="displaySettingsBtn" aria-label="显示设置"><i data-lucide="settings"></i></button>
           </span>
           <div class="spacer"></div>
-          <!-- 批量操作的结果就地呈现在本行内（与产品侧 DevicePage 工具栏的反馈位同槽，不另起一行） -->
-          <span class="status-text" id="devNotice"></span>
         </div>
         <div class="dev-list" id="deviceList"></div>
       </section>
@@ -1947,7 +1966,7 @@
 
       <!-- ============ 设置（应用自身偏好与日志） ============ -->
       <section class="section" id="sec-settings">
-        <div class="sec-head"><h2>设置</h2><p>管理本程序自身的外观、更新、外部控制与日志：主题、字体、界面缩放、自动检查更新，以及会话输出与日志留存。改动即时生效并自动保存，不需要重启。</p></div>
+        <div class="sec-head"><h2>设置</h2><p>管理本程序自身的外观、访问密码、更新、外部控制与日志：主题、字体、界面缩放、自动检查更新，以及会话输出与日志留存。改动即时生效并自动保存，不需要重启。</p></div>
         <div class="grid">
           <div class="card">
             <h3>外观</h3>
@@ -2142,10 +2161,47 @@
             </div>
           </div>
 
+          <!-- 控制器（与产品 SettingsPage 同稿）：自动显示、吸附位置与功能按钮入口。
+               取值按产品默认：自动显示关、吸附位置左、九个按钮中启用八个。
+               「配置」只呈现入口与数量，按钮配置弹窗不在原型范围内（design D1）。 -->
+          <div class="card" id="controllerCard">
+            <h3>控制器</h3>
+            <div class="field">
+              <div class="toggle">
+                <span class="t-label">连接后自动显示<span class="fhelp">
+                  <button class="fhelp-btn" type="button" aria-label="连接后自动显示的说明"><i data-lucide="circle-help"></i></button>
+                  <span class="fhelp-panel"><span class="fhelp-title">连接后自动显示</span><span class="fhelp-p">开启后，新建立的主屏投屏会话会自动出现悬浮控制器；关闭时可在设备卡上手动显示。改动只影响之后建立的会话。</span></span>
+                </span></span>
+                <label class="switch"><input type="checkbox" id="controllerAutoShow" /><span class="slider"></span></label>
+              </div>
+            </div>
+            <div class="field">
+              <span class="flabel">吸附位置<span class="fhelp">
+                <button class="fhelp-btn" type="button" aria-label="吸附位置的说明"><i data-lucide="circle-help"></i></button>
+                <span class="fhelp-panel"><span class="fhelp-title">吸附位置</span><span class="fhelp-p">Windows 上控制器会跟随投屏窗口吸附在左侧、右侧或下方；其他平台按该位置决定初始摆放，之后可自由拖动。</span></span>
+              </span></span>
+              <div class="seg" id="controllerDock">
+                <button class="active" data-v="left">左侧</button>
+                <button data-v="right">右侧</button>
+                <button data-v="bottom">底部</button>
+              </div>
+            </div>
+            <div class="field">
+              <span class="flabel">功能按钮<span class="fhelp">
+                <button class="fhelp-btn" type="button" aria-label="功能按钮的说明"><i data-lucide="circle-help"></i></button>
+                <span class="fhelp-panel"><span class="fhelp-title">功能按钮</span><span class="fhelp-p">选择控制器面板显示哪些按钮并调整顺序；所有设备共用这一份配置，改动立即生效。</span></span>
+              </span></span>
+              <div class="path-row">
+                <span class="hint">已启用 8 个</span>
+                <button class="btn sm" type="button" id="controllerConfigure">配置</button>
+              </div>
+            </div>
+          </div>
+
           <!-- 访问控制（config ⑱ 既有页面新增卡片 + ㊸ 顶栏锁定入口与遮罩）：
-               卡片在「字体 + 外部控制」之后、日志卡片之前；密码只存在本页内存，用于演示
-               顶栏锁图标与锁定遮罩，刷新即失效。 -->
-          <div class="card col2" id="accessControlCard">
+               与「控制器」卡同排各占一列，卡内改为单列（与产品 access-grid 同值）。
+               密码只存在本页内存，用于演示顶栏锁图标与锁定遮罩，刷新即失效。 -->
+          <div class="card" id="accessControlCard">
             <h3>访问控制</h3>
             <div class="access-grid">
               <div class="field">
@@ -2229,7 +2285,6 @@
                   <button data-v="forever">保留永久</button>
                 </div>
                 <button class="btn sm" id="openLogDirBtn"><i data-lucide="folder-open"></i>打开日志目录</button>
-                <span class="status-text" id="logDirStatus"></span>
               </div></div>
           </div>
           <div class="ov-empty col2" id="sessionOutputPlaceholder">会话输出仅在产品侧提供，本原型不演示。</div>
@@ -2341,8 +2396,8 @@
   </div>
 </div>
 
-<!-- 设备页显示设置（device-page-display-settings）：按区域分组展示七个入口原型；
-     点击芯片只切换显隐，不触发连接 / 排序 / 参数 / 删除。齿轮入口常显，是唯一恢复路径。 -->
+<!-- 设备页显示设置（device-page-display-settings）：按区域分组展示八个入口原型；
+     点击芯片只切换显隐，不触发连接 / 排序 / 参数 / 控制器 / 删除。齿轮入口常显，是唯一恢复路径。 -->
 <div class="overlay ds-overlay" id="displaySettingsModal">
   <div class="modal display-settings-modal" role="dialog" aria-modal="true" aria-labelledby="dsTitle">
     <header class="ds-head" data-tauri-drag-region="deep">
@@ -2502,7 +2557,12 @@
         <label class="al-search"><i data-lucide="search"></i><input id="alSearch" type="search" placeholder="搜索应用名称或包名" autocomplete="off" /></label>
         <button class="btn ghost sm al-refresh" id="alRefresh" type="button"><i data-lucide="refresh-cw"></i><span>刷新列表</span></button>
       </div>
-      <div class="al-toast-host" id="alToastHost" hidden><div class="al-toast" id="alToast"></div></div>
+      <!-- 底部气泡（与页面级 .app-toast 同一套中性面）：可堆叠最多 3 条、可换行；
+           错误独立成一条 assertive 通道，与产品 DialogToast 同构。 -->
+      <div class="al-toast-stack" id="alToastStack">
+        <div class="al-toast-host" id="alToastHost" role="status" aria-live="polite" aria-atomic="false"></div>
+        <div class="al-toast-host" id="alToastErrHost" role="alert" aria-live="assertive" aria-atomic="false"></div>
+      </div>
       <div class="al-list" id="alList"></div>
     </div>
   </div>
@@ -2669,6 +2729,9 @@
 </div>
 
 <div class="tip-layer" id="tipLayer"></div>
+
+<!-- 页面级气泡（与产品 ToastLayer 同稿）：批量操作与目录 / 代理等回执统一走这里，悬停暂停、点击关闭。 -->
+<div class="page-toast-layer" id="pageToastLayer" aria-live="polite" aria-atomic="false"></div>
 
 <!-- ================= 语言层（config ㉙） =================
      中文原文作键，按当前语言把界面文案换成英文：标记里的文案由本层直接替换，
@@ -2982,7 +3045,27 @@
   "兼容性演示": "Compatibility demo",
   "预览非最佳适配版本样式": "Preview the not-best-fit style",
   "原型演示开关：勾选即把顶部运行环境指示切到「非最佳适配版本」的黄色叹号态，并在状态字段里展开「查看原因」的原因说明（正式实现由后端下发的兼容性状态决定）。": "Prototype-only switch: when ticked, the runtime indicator at the top switches to the yellow not-best-fit state and the reason behind View reason expands in the status field (the real app derives this from the compatibility status the backend reports).",
-  "管理本程序自身的外观、更新、外部控制与日志：主题、字体、界面缩放、自动检查更新，以及会话输出与日志留存。改动即时生效并自动保存，不需要重启。": "Manage the app’s appearance, updates, external control and logs: theme, fonts, interface scale, automatic update checks, session output and log retention. Changes apply immediately and are saved automatically.",
+  "管理本程序自身的外观、访问密码、更新、外部控制与日志：主题、字体、界面缩放、自动检查更新，以及会话输出与日志留存。改动即时生效并自动保存，不需要重启。": "Manage the app’s appearance, access password, updates, external control and logs: theme, fonts, interface scale, automatic update checks, session output and log retention. Changes apply immediately and are saved automatically.",
+  "控制器": "Controller",
+  "连接后自动显示": "Show automatically after connecting",
+  "连接后自动显示的说明": "About showing the controller automatically",
+  "开启后，新建立的主屏投屏会话会自动出现悬浮控制器；关闭时可在设备卡上手动显示。改动只影响之后建立的会话。": "When on, a new main-display session shows the floating controller automatically; when off, show it from the device card. Changes affect sessions created afterwards.",
+  "吸附位置": "Dock position",
+  "吸附位置的说明": "About the dock position",
+  "Windows 上控制器会跟随投屏窗口吸附在左侧、右侧或下方；其他平台按该位置决定初始摆放，之后可自由拖动。": "On Windows the controller docks to the left, right or bottom of the mirror window and follows it; other platforms use this as the initial placement and then allow free dragging.",
+  "左侧": "Left",
+  "右侧": "Right",
+  "底部": "Bottom",
+  "功能按钮": "Buttons",
+  "功能按钮的说明": "About controller buttons",
+  "选择控制器面板显示哪些按钮并调整顺序；所有设备共用这一份配置，改动立即生效。": "Choose which buttons the controller shows and their order. All devices share this configuration and changes apply immediately.",
+  "已启用 8 个": "8 enabled",
+  "配置": "Configure",
+  "显示该设备的悬浮控制器": "Show the floating controller for this device",
+  "隐藏该设备的悬浮控制器": "Hide the floating controller for this device",
+  "连接后可显示控制器": "Connect the device to show the controller",
+  "已追加代理地址": "Proxy address added",
+  "已删除代理地址": "Proxy address removed",
   "界面语言": "Interface language",
   "默认跟随系统语言；切换后立即生效，重启后保留。": "Follows your system language by default. Changes apply immediately and are remembered after restart.",
   "跟随系统": "Follow system",
@@ -3727,8 +3810,12 @@
     displayMode: true,
     appList: true,
     params: true,
+    controller: true,
     delete: true,
   };
+  /* 设备卡控制器按钮的演示状态（产品侧来自会话的控制器运行时）：已连接视为存在主屏会话，
+     点击只在「显示 / 隐藏」间切换，不触发连接或删除。 */
+  const controllerDemoOn = new Set();
   /* 问题指示的演示状态（产品侧来自真实的连接失败 / 后端警告）。技术原文保持英文，
      与产品提示层里的 adb 原文同口径；只影响这一台设备，不改动其它演示数据。 */
   const DEMO_ISSUES = {
@@ -4027,7 +4114,7 @@
     });
   });
 
-  /* ---------- 设备页显示设置：七入口显隐（device-page-display-settings） ---------- */
+  /* ---------- 设备页显示设置：八入口显隐（device-page-display-settings） ---------- */
   const dsModal = document.getElementById('displaySettingsModal');
   const dsTrigger = document.getElementById('displaySettingsBtn');
   function openDisplaySettings(){
@@ -4408,6 +4495,7 @@
     { container:'dsCardChips', items:[
       { id:'appList', label:'应用列表', icon:'layout-grid' },
       { id:'params', label:'参数', icon:'sliders-horizontal' },
+      { id:'controller', label:'控制器', icon:'gamepad-2' },
       { id:'delete', label:'删除', icon:'trash-2' },
     ]},
   ];
@@ -4489,6 +4577,7 @@
       const compact = density === 'compact';
       const showApps = devicePageControls.appList;
       const showParams = devicePageControls.params;
+      const showController = devicePageControls.controller;
       const showDelete = devicePageControls.delete;
       const card=document.createElement('div');
       card.className='dev-card'+(compact?' compact':'')+(d.id===selectedId?' sel':'')+(d.status==='connected'?' connected':'')+(d.status==='offline'?' offline':'');
@@ -4523,6 +4612,15 @@
         : '查看并打开该设备上的应用';
       const appsBtn = `<span class="tip-host" data-tip="${appsTip}"><button class="btn sm ghost" data-apps="${d.id}" ${appsDisabled?'disabled':''}><i data-lucide="layout-grid"></i>应用列表</button></span>`;
       const appsIconBtn = `<span class="tip-host" data-tip="${appsTip}"><button class="btn sm ghost" data-apps="${d.id}" aria-label="应用列表" ${appsDisabled?'disabled':''}><i data-lucide="layout-grid"></i></button></span>`;
+      /* 控制器入口：排在参数之后、删除之前。原型没有会话概念，用已连接近似「存在主屏会话」；
+         点击只切换演示状态，不触发连接、删除或其它业务动作。 */
+      const ctlOn = controllerDemoOn.has(d.id);
+      const ctlAvailable = d.status === 'connected';
+      const ctlTip = !ctlAvailable
+        ? '连接后可显示控制器'
+        : ctlOn ? '隐藏该设备的悬浮控制器' : '显示该设备的悬浮控制器';
+      const ctlBtn = `<span class="tip-host" data-tip="${ctlTip}"><button class="btn sm ghost${ctlOn?' controller-on':''}" data-ctl="${d.id}" aria-label="控制器" aria-pressed="${ctlOn}" ${ctlAvailable?'':'disabled'}><i data-lucide="gamepad-2"></i>控制器</button></span>`;
+      const ctlIconBtn = `<span class="tip-host" data-tip="${ctlTip}"><button class="btn sm ghost${ctlOn?' controller-on':''}" data-ctl="${d.id}" aria-label="控制器" aria-pressed="${ctlOn}" ${ctlAvailable?'':'disabled'}><i data-lucide="gamepad-2"></i></button></span>`;
       const deleteBtn = `<button class="btn sm danger" data-del="${d.id}" data-tip="删除该设备（连带清除其设备参数）"><i data-lucide="trash-2"></i>删除</button>`;
       const deleteIconBtn = `<button class="btn sm danger" data-del="${d.id}" aria-label="删除" data-tip="删除该设备（连带清除其设备参数）"><i data-lucide="trash-2"></i></button>`;
       card.innerHTML = compact ? `
@@ -4540,6 +4638,7 @@
             ${connectBtnCompact}
             ${showApps ? appsIconBtn : ''}
             ${showParams ? paramsIconBtn : ''}
+            ${showController ? ctlIconBtn : ''}
             ${showDelete ? deleteIconBtn : ''}
           </div>
         </div>` : `
@@ -4569,6 +4668,7 @@
             ${connectBtn}
             ${showApps ? appsBtn : ''}
             ${showParams ? paramsBtn : ''}
+            ${showController ? ctlBtn : ''}
             ${showDelete ? deleteBtn : ''}
           </div>
         </div>`;
@@ -4582,7 +4682,8 @@
         renderDeviceList(); renderPreview();
       };
       el.addEventListener('click', e=>{
-        if (e.target.closest('[data-conn],[data-disc],[data-apps],[data-ov],[data-del],[data-edit],[data-handle],[data-cid-edit],.dev-cid-input')) return;
+        // 别名、连接标识与内联输入框是文本 / 编辑区：点击它们不切换选中（与产品一致）。
+        if (e.target.closest('[data-conn],[data-disc],[data-apps],[data-ov],[data-ctl],[data-del],[data-edit],[data-handle],[data-cid-edit],.dev-cid-input,.a-text,.dev-cid')) return;
         pickDevice();
       });
       el.addEventListener('keydown', e=>{
@@ -4619,6 +4720,15 @@
     }));
     box.querySelectorAll('[data-apps]').forEach(b=>b.addEventListener('click', e=>{
       e.stopPropagation(); if (b.disabled) return; openAppsDialog(b.dataset.apps);
+    }));
+    /* 控制器入口只切换演示状态（显示 / 隐藏），不建链、不结束会话。 */
+    box.querySelectorAll('[data-ctl]').forEach(b=>b.addEventListener('click', e=>{
+      e.stopPropagation();
+      if (b.disabled) return;
+      const id = b.dataset.ctl;
+      if (controllerDemoOn.has(id)) controllerDemoOn.delete(id);
+      else controllerDemoOn.add(id);
+      renderDeviceList();
     }));
   }
   function startRename(id){
@@ -4981,7 +5091,7 @@
   const alRefresh = document.getElementById('alRefresh');
   const alSearch = document.getElementById('alSearch');
   const alToastHost = document.getElementById('alToastHost');
-  const alToast = document.getElementById('alToast');
+  const alToastErrHost = document.getElementById('alToastErrHost');
   const alList = document.getElementById('alList');
   const alExpand = document.getElementById('alExpand');
   const alExpandTip = document.getElementById('alExpandTip');
@@ -5012,9 +5122,6 @@
   let appsExpanded = false;
   let appsLoading = false;
   let appsError = '';
-  let appsFeedback = '';
-  let appsToastKind = 'success';
-  let appsToastTimer = null;
   let appsKeyword = '';
   let appsTimer = null;
   let appsGen = 0;
@@ -5149,9 +5256,6 @@
     if (!d) return;
     alRefresh.disabled = appsLoading;
     alRefresh.classList.toggle('busy', appsLoading);
-    alToastHost.hidden = !appsFeedback;
-    alToast.className = 'al-toast ' + appsToastKind;
-    alToast.textContent = appsFeedback;
     const cached = appsCache.get(appsDeviceId);
     if (appsLoading && !cached) {
       alList.innerHTML = `<div class="al-state"><span class="status-spinner" aria-hidden="true"></span><span>正在读取应用列表…</span></div>`;
@@ -5214,35 +5318,94 @@
     lucide.createIcons();
   }
 
-  /** 收起悬浮提示并取消计时。 */
-  function clearAppsToast(){
-    if (appsToastTimer) { clearTimeout(appsToastTimer); appsToastTimer = null; }
-    appsFeedback = '';
+  /* ---------- 应用列表气泡（与产品 DialogToast 同构） ----------
+     不同回执追加为新气泡，相同回执只刷新计时（不重播入场）；最多保留 3 条；
+     成功 4 秒、警告 / 错误 6 秒，悬停 / 聚焦暂停；警告与错误带关闭键。 */
+  const appsToasts = [];
+  let appsToastSeq = 0;
+  function appsToastDuration(kind){ return kind === 'success' ? 4000 : 6000; }
+
+  function armAppsToast(item, ms){
+    if (item.timer) clearTimeout(item.timer);
+    item.deadline = Date.now() + ms;
+    item.remaining = ms;
+    item.timer = setTimeout(() => {
+      item.timer = null;
+      removeAppsToast(item);
+    }, ms);
   }
 
-  /** 按当前提示类型起算自动消失计时。 */
-  function scheduleAppsToast(){
-    if (appsToastTimer) clearTimeout(appsToastTimer);
-    appsToastTimer = setTimeout(() => {
-      appsToastTimer = null;
-      appsFeedback = '';
-      if (appsModal.classList.contains('show')) renderApps();
-    }, appsToastKind === 'error' ? 6000 : 4000);
+  function buildAppsToast(item){
+    const el = document.createElement('div');
+    el.className = 'dialog-toast app-toast ' + item.kind + ' enter';
+    el.setAttribute('role', 'group');
+    const text = document.createElement('span');
+    text.className = 'dialog-toast-text';
+    text.textContent = item.text;
+    el.appendChild(text);
+    // 成功不带关闭键（与产品 DialogToast 一致），警告 / 错误可手动收起。
+    if (item.kind !== 'success'){
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'dialog-toast-close';
+      close.setAttribute('aria-label', '关闭');
+      close.innerHTML = '<i data-lucide="x"></i>';
+      close.addEventListener('click', () => dismissAppsToast(item.id));
+      el.appendChild(close);
+    }
+    el.addEventListener('mouseenter', () => pauseAppsToast(item.id));
+    el.addEventListener('mouseleave', () => resumeAppsToast(item.id));
+    el.addEventListener('focusin', () => pauseAppsToast(item.id));
+    el.addEventListener('focusout', () => resumeAppsToast(item.id));
+    return el;
   }
 
-  /** 显示一条悬浮提示：覆盖旧提示并重新计时；错误停留更久。 */
+  function removeAppsToast(item){
+    if (item.timer) { clearTimeout(item.timer); item.timer = null; }
+    const idx = appsToasts.indexOf(item);
+    if (idx >= 0) appsToasts.splice(idx, 1);
+    item.el?.remove();
+  }
+
+  function dismissAppsToast(id){
+    const item = appsToasts.find((entry) => entry.id === id);
+    if (item) removeAppsToast(item);
+  }
+
+  function clearAppsToasts(){
+    for (const item of appsToasts.slice()) removeAppsToast(item);
+  }
+
+  function pauseAppsToast(id){
+    const item = appsToasts.find((entry) => entry.id === id);
+    if (!item?.timer) return;
+    clearTimeout(item.timer);
+    item.timer = null;
+    item.remaining = Math.max(0, item.deadline - Date.now());
+  }
+
+  function resumeAppsToast(id){
+    const item = appsToasts.find((entry) => entry.id === id);
+    if (!item || item.timer) return;
+    armAppsToast(item, item.remaining ?? appsToastDuration(item.kind));
+  }
+
   function showAppsToast(kind, text){
-    appsToastKind = kind;
-    appsFeedback = text;
-    scheduleAppsToast();
-  }
-
-  /** 鼠标悬停或键盘聚焦提示时暂停自动消失；离开后按完整时长重新计时。 */
-  function pauseAppsToast(){
-    if (appsToastTimer) { clearTimeout(appsToastTimer); appsToastTimer = null; }
-  }
-  function resumeAppsToast(){
-    if (appsFeedback) scheduleAppsToast();
+    if (!text) return;
+    const existing = appsToasts.find((item) => item.kind === kind && item.text === text);
+    if (existing){
+      armAppsToast(existing, appsToastDuration(existing.kind));
+      return;
+    }
+    appsToastSeq += 1;
+    const item = { id: appsToastSeq, kind, text, el: null, timer: null, deadline: 0, remaining: 0 };
+    item.el = buildAppsToast(item);
+    (kind === 'error' ? alToastErrHost : alToastHost).appendChild(item.el);
+    appsToasts.push(item);
+    armAppsToast(item, appsToastDuration(kind));
+    // 超出 3 条时移除最早的一条，其余条目不受影响。
+    while (appsToasts.length > 3) removeAppsToast(appsToasts[0]);
+    lucide.createIcons();
   }
 
   function loadApps(refresh){
@@ -5250,7 +5413,6 @@
     if (!id || appsLoading) return;
     appsLoading = true;
     appsError = '';
-    clearAppsToast();
     const gen = ++appsGen;
     renderApps();
     if (appsTimer) clearTimeout(appsTimer);
@@ -5283,7 +5445,7 @@
     appsDeviceId = id;
     appsExpanded = false;
     appsError = '';
-    clearAppsToast();
+    clearAppsToasts();
     appsKeyword = '';
     alSearch.value = '';
     appsShell.classList.remove('expanded');
@@ -5296,6 +5458,7 @@
 
   function closeAppsDialog(){
     if (!appsModal.classList.contains('show') || appsModal.classList.contains('closing')) return;
+    clearAppsToasts();
     closeAppsSort();
     appsModal.classList.add('closing');
   }
@@ -5522,10 +5685,6 @@
   alRefresh.addEventListener('click', () => {
     if (!appsLoading) loadApps(true);
   });
-  alToast.addEventListener('mouseenter', pauseAppsToast);
-  alToast.addEventListener('mouseleave', resumeAppsToast);
-  alToast.addEventListener('focusin', pauseAppsToast);
-  alToast.addEventListener('focusout', resumeAppsToast);
   alSearch.addEventListener('input', () => {
     appsKeyword = alSearch.value;
     renderApps();
@@ -6531,8 +6690,8 @@
   }
   reasonBtn.addEventListener('click', ()=> setReasonOpen(envReason.classList.contains('hidden')));
 
-  /* 状态行与更新行各有一个就地反馈位（与产品侧一致）：状态行承担「打开目录」「重新检测」，
-     更新行承担「检查更新」。两条计时器分开，互不把对方的字清掉。 */
+  /* 状态行仍保留一处就地回显（下载完成），更新行承担「检查更新」；两条计时器分开，
+     互不把对方的字清掉。目录切换 / 恢复 / 重新检测 / 打开目录改走页面级气泡。 */
   let envTimer=null, updTimer=null;
   function flashEnvStatus(text, cls){
     envFlash.className='status-text '+(cls||'');
@@ -6563,8 +6722,7 @@
     prototypeCustomDir = value || null;
     dirDirty = false;
     renderDirControls();
-    flashEnvStatus(value ? '已切换 scrcpy 目录' : '已恢复约定目录','connected');
-  }
+    showPageToast('info', value ? '已切换 scrcpy 目录' : '已恢复约定目录');  }
   scrcpyPathEl.addEventListener('input', ()=>{
     dirDirty = scrcpyPathEl.value.trim() !== currentDir();
     renderDirControls();
@@ -6593,37 +6751,32 @@
     prototypeCustomDir = null;
     dirDirty = false;
     renderDirControls();
-    flashEnvStatus('已恢复约定目录','connected');
+    showPageToast('info', '已恢复约定目录');
   });
   renderDirControls();
 
-  /* 重新检测：演示只给一处就地反馈（产品侧此刻会重新探测运行环境与已安装版本）。 */
+  /* 重新检测：演示只给页面级回执（产品侧此刻会重新探测运行环境与已安装版本）。 */
   document.getElementById('recheckBtn').addEventListener('click', ()=>{
-    flashEnvStatus('已检测到可用的运行环境','connected');
+    showPageToast('info', '已检测到可用的运行环境');
   });
 
   /* 查看 / 打开 scrcpy 所在目录 */
   document.getElementById('openDirBtn').addEventListener('click', ()=>{
     closeDirMenu();
-    flashEnvStatus('已在资源管理器中打开该目录','connected');
+    showPageToast('info', '已在资源管理器中打开该目录');
   });
 
   /* ---- 字段旁 `?` 的详情面板：展开完全由 CSS 承担（.fhelp:hover / .fhelp-btn:focus-visible +
      .fhelp-panel），这里**不再有接线** —— 没有展开态要记，也就没有脚本。 ---- */
 
-  /* ---- 「日志」页的日志文件卡片：保留策略切换 + 打开日志目录（同「打开目录」的就地反馈） ---- */
+  /* ---- 「日志」页的日志文件卡片：保留策略切换 + 打开日志目录（回执走页面级气泡） ---- */
   document.getElementById('logRetention').addEventListener('click', e=>{
     const b=e.target.closest('button'); if(!b) return;
     document.querySelectorAll('#logRetention button').forEach(x=>x.classList.remove('active'));
     b.classList.add('active');
   });
-  let logDirTimer=null;
   document.getElementById('openLogDirBtn').addEventListener('click', ()=>{
-    const st=document.getElementById('logDirStatus');
-    st.className='status-text connected';
-    st.textContent='已在资源管理器中打开该目录';
-    clearTimeout(logDirTimer);
-    logDirTimer=setTimeout(()=>{ st.textContent=''; st.className='status-text'; }, 2800);
+    showPageToast('info', '已在资源管理器中打开该目录');
   });
 
   /* 检查更新 */
@@ -6707,21 +6860,74 @@
     envStatus.textContent=''; envStatus.className='status-text';
   });
 
+  /* ===================== 页面级气泡 =====================
+     与产品 ToastLayer 同稿：成功 / 信息 4 秒、错误 6 秒；悬停 / 聚焦暂停；点击关闭。
+     批量操作、运行环境目录与代理等回执统一走这里，原行内回执位不再重复。 */
+  const pageToastLayer = document.getElementById('pageToastLayer');
+  const pageToasts = [];
+  let pageToastSeq = 0;
+  function pageToastDuration(kind){ return kind === 'error' ? 6000 : 4000; }
+  function armPageToast(item, ms){
+    if (item.timer) clearTimeout(item.timer);
+    item.deadline = Date.now() + ms;
+    item.remaining = ms;
+    item.timer = setTimeout(() => { item.timer = null; removePageToast(item); }, ms);
+  }
+  function removePageToast(item){
+    if (item.timer){ clearTimeout(item.timer); item.timer = null; }
+    const idx = pageToasts.indexOf(item);
+    if (idx >= 0) pageToasts.splice(idx, 1);
+    item.el?.remove();
+  }
+  function dismissPageToast(id){
+    const item = pageToasts.find((entry) => entry.id === id);
+    if (item) removePageToast(item);
+  }
+  function pausePageToast(id){
+    const item = pageToasts.find((entry) => entry.id === id);
+    if (!item?.timer) return;
+    clearTimeout(item.timer);
+    item.timer = null;
+    item.remaining = Math.max(0, item.deadline - Date.now());
+  }
+  function resumePageToast(id){
+    const item = pageToasts.find((entry) => entry.id === id);
+    if (!item || item.timer) return;
+    armPageToast(item, item.remaining ?? pageToastDuration(item.kind));
+  }
+  function showPageToast(kind, text){
+    if (!text) return;
+    pageToastSeq += 1;
+    const item = { id: pageToastSeq, kind, timer: null, deadline: 0, remaining: 0, el: null };
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'page-toast app-toast ' + kind;
+    el.textContent = text;
+    el.addEventListener('click', () => dismissPageToast(item.id));
+    el.addEventListener('mouseenter', () => pausePageToast(item.id));
+    el.addEventListener('mouseleave', () => resumePageToast(item.id));
+    el.addEventListener('focusin', () => pausePageToast(item.id));
+    el.addEventListener('focusout', () => resumePageToast(item.id));
+    item.el = el;
+    pageToastLayer.appendChild(el);
+    pageToasts.push(item);
+    armPageToast(item, pageToastDuration(kind));
+  }
+
   /* ===================== 批量操作 / 收起侧边栏 ===================== */
-  /* 批量操作的**结果就地写进工具栏行内的反馈位**（不另起一行）；措辞与产品侧
-     DevicePage 的 connectSummary / 全部断开收尾同款（④：提示与回显的位置、文案同步）。 */
-  const devNotice = document.getElementById('devNotice');
+  /* 批量操作的结果改用页面级气泡（与产品 DevicePage 一样不再占工具栏行内），
+     措辞与产品侧 connectSummary / 全部断开收尾同款。 */
   document.getElementById('connAll').addEventListener('click', ()=>{
     const n = devices.filter(d=>d.status==='idle').length;
     devices.forEach(d=>{ if(d.status==='idle'){ d.status='connected'; d.last='当前连接'; d.lastAt=Date.now(); } });
     renderDeviceList(); renderPreview(); updatePills();
-    devNotice.textContent = n ? `已连接 ${n} 台` : '没有可连接的设备';
+    showPageToast('info', n ? `已连接 ${n} 台` : '没有可连接的设备');
   });
   document.getElementById('discAll').addEventListener('click', ()=>{
     const n = devices.filter(d=>d.status==='connected').length;
     devices.forEach(d=>{ if(d.status==='connected'){ d.status='idle'; d.last='刚刚断开'; } });
     renderDeviceList(); renderPreview(); updatePills();
-    devNotice.textContent = n ? `已结束 ${n} 个会话` : '当前没有正在运行的会话';
+    showPageToast('info', n ? `已结束 ${n} 个会话` : '当前没有正在运行的会话');
   });
   /* 收起态下只剩图标，hover 时以**自绘提示**显示该入口的标题（规格「侧边栏收起与展开」/ config ㉓）。
      原型是静态 HTML：把 data-tip 写死在标签上会让展开态也弹提示 —— 与产品相反，
@@ -6849,11 +7055,13 @@
     if (r.err){ showProxyErr(r.err); return; }
     proxyList=[...proxyList, r.url];
     inp.value=''; showProxyErr(''); syncProxyAddBtn(); renderProxyList();
+    showPageToast('info', '已追加代理地址');
   }
   function removeProxy(url){
     // 列表内一律可删：出厂默认的那两条与用户追加项走同一条路径。
     proxyList=proxyList.filter(u=>u!==url);
     showProxyErr(''); renderProxyList();
+    showPageToast('info', '已删除代理地址');
   }
   function syncProxyAddBtn(){
     document.getElementById('proxyAddBtn').disabled = !document.getElementById('proxyInput').value.trim();
@@ -7300,8 +7508,8 @@
     });
   })();
 
-  /* 托盘卡两组分段控件：点击只切换本组选中态，与设置页其他分段控件同口径；原型不持久化。 */
-  for (const id of ['trayIconStyle','trayCloseMode']) {
+  /* 托盘卡与控制器卡的分段控件：点击只切换本组选中态，与设置页其他分段控件同口径；原型不持久化。 */
+  for (const id of ['trayIconStyle','trayCloseMode','controllerDock']) {
     const seg=document.getElementById(id); if(!seg) continue;
     seg.addEventListener('click', e=>{
       const b=e.target.closest('button[data-v]'); if(!b) return;

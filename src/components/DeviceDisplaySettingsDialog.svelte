@@ -27,7 +27,7 @@
     LayoutGrid,
     Gamepad2,
     LayoutList,
-    Settings2,
+    Settings,
     SlidersHorizontal,
     StretchHorizontal,
     Trash2,
@@ -129,7 +129,7 @@
   >
     <header class="ds-head shell-head" data-tauri-drag-region="deep">
       <span class="dp-title">
-        <Settings2 />
+        <Settings />
         <span class="dp-title-text" id="dsTitle">{$t('device.displaySettings.title')}</span>
       </span>
       <button

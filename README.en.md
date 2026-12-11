@@ -34,12 +34,13 @@ FreeControl is a graphical shell around [scrcpy](https://github.com/Genymobile/s
   - **Device list**: one alias per device, mapped to a USB serial or `IP:port`, with add, rename and remove plus live online status
   - **Wireless pairing and discovery**: pair once with the on-device code, or list the devices on your network with wireless debugging on in one click
   - **Sorting and display**: sort by online status, name or last connection, or drag to reorder; switch the list between detailed and compact
+  - **Display settings**: show or hide the toolbar and device-row entries one by one, with show-all and hide-all in one click
   - **Connection control**: connect or disconnect one device or all of them; several devices mirror at once, with processes and output managed by the app
 - **Mirroring & parameters**
   - **App list**: read the launchable apps on the device, search, pin and sort them, then open one on the current mirror or in a new window
   - **Parameter panels**: the common options of six groups as controls, each mapped to its scrcpy long option name, with a "?" detail on every field
   - **Device parameters**: a device's own parameter set, taking priority over global parameters, switched on or off as a whole
-  - **Floating controller**: a configurable quick-button strip per main-display session, with Home, Back, Menu, Screenshot, volume, mute and power by default; it docks to the mirror window on Windows and floats freely elsewhere, with buttons and dock side configured in Settings
+  - **Floating controller**: a configurable quick-button strip per main-display session, with Home, Back, Menu, Screenshot, volume, mute and power by default; show or hide it per device from the device card, configure buttons and dock side in Settings, and on Windows it docks to the mirror window while floating freely elsewhere
   - **Command preview**: the exact command about to run, shown at the bottom and copyable
 - **Runtime & maintenance**
   - **Runtime**: scrcpy and adb fetched on demand, channels tried in order and downloads verified against the official checksums
@@ -52,39 +53,40 @@ FreeControl is a graphical shell around [scrcpy](https://github.com/Genymobile/s
   - **Interface language**: Chinese or English, or follow the system
 - **System integration**
   - **Tray (Windows)**: keep the app in the notification area when the window closes so mirroring continues
+  - **Access control**: after setting an access password, lock automatically after an idle period, on restart or when sent to the tray, and lock immediately from the top bar
   - **External control**: once the local service is on, adapted external apps can discover the app and read or change device connections
 
 ## Interface
 
 <table>
   <tr>
-    <td width="50%" align="center">
+    <td width="50%" align="center" valign="top">
       <img src="assets/screenshots/dark/en/devices.png" alt="Devices page: device list and connection controls" /><br />
       Devices — device list, connection control and sorting
     </td>
-    <td width="50%" align="center">
+    <td width="50%" align="center" valign="top">
       <img src="assets/screenshots/dark/en/apps.png" alt="App list dialog: search and open an app on the device" /><br />
       App list — search the apps on a device and open one on the current mirror or in a new window
     </td>
   </tr>
   <tr>
-    <td width="50%" align="center">
+    <td width="50%" align="center" valign="top">
       <img src="assets/screenshots/dark/en/video.png" alt="Video parameter page" /><br />
       Parameters — the common options as controls
     </td>
-    <td width="50%" align="center">
+    <td width="50%" align="center" valign="top">
       <img src="assets/screenshots/dark/en/advanced.png" alt="More page: launch app, network and custom arguments" /><br />
       More — launch app, network and custom arguments
     </td>
   </tr>
   <tr>
-    <td width="50%" align="center">
+    <td width="50%" align="center" valign="top">
       <img src="assets/screenshots/dark/en/environment.png" alt="Runtime page" /><br />
       Runtime — where scrcpy and adb are fetched
     </td>
-    <td width="50%" align="center">
-      <img src="assets/screenshots/dark/en/settings.png" alt="Settings page: appearance, fonts, interface language, external control, updates, tray and log settings" /><br />
-      Settings — appearance, fonts, language, external control, updates, tray and logs
+    <td width="50%" align="center" valign="top">
+      <img src="assets/screenshots/dark/en/settings.png" alt="Settings page: appearance, fonts, interface language, controller, access control, external control, updates, tray and log settings" /><br />
+      Settings — appearance, fonts, language, controller, access control, external control, updates, tray and logs
     </td>
   </tr>
 </table>

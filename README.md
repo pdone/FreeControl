@@ -34,12 +34,13 @@ FreeControl 是 [scrcpy](https://github.com/Genymobile/scrcpy) 的图形外壳�
   - **设备清单**：一台设备一个别名，映射到 USB 序列号或 `IP:端口`，增删改与在线状态实时可见
   - **无线配对与发现**：配对码配对一次即可，或一键列出局域网里已开无线调试的设备
   - **排序与显示**：按在线状态、名称或最后连接时间排序，也可拖动调整；列表可切「详细」与「简洁」
+  - **显示设置**：设备页顶栏与设备栏的功能入口可逐项显示或隐藏，全部显示 / 全部隐藏一键切换
   - **连接控制**：单台或全部连接 / 断开，多台设备同时投屏，进程与输出由程序托管
 - **投屏与参数**
   - **应用列表**：读出设备上可启动的应用，搜索、固定、排序后打开到当前投屏或新窗口
   - **参数面板**：六组常用选项做成控件，逐项对应 scrcpy 长选项名，每项可点「?」看详情
   - **设备参数**：单台设备一套参数，优先于全局参数，可整体启用或停用
-  - **悬浮控制器**：每个主屏会话一条可配置的快捷按键条，默认 Home / 返回 / 菜单 / 截图 / 音量 / 静音 / 电源；Windows 吸附跟随投屏窗口，其他平台可自由摆放，按钮与吸附位置在设置中统一配置
+  - **悬浮控制器**：每个主屏会话一条可配置的快捷按键条，默认 Home / 返回 / 菜单 / 截图 / 音量 / 静音 / 电源；设备卡可单独显示或隐藏，按钮与吸附位置在设置中统一配置；Windows 吸附跟随投屏窗口，其他平台可自由摆放
   - **命令预览**：底部显示即将执行的完整命令，可一键复制
 - **运行环境与维护**
   - **运行环境**：scrcpy 与 adb 按需下载，多条通道按序回退并按官方校验值核对
@@ -52,39 +53,40 @@ FreeControl 是 [scrcpy](https://github.com/Genymobile/scrcpy) 的图形外壳�
   - **界面语言**：简体中文与 English 二选一，也可跟随系统
 - **系统集成**
   - **托盘（Windows）**：关闭窗口时可收进托盘，投屏继续进行
+  - **访问控制**：设置访问密码后，可按闲置时长、重启或收进托盘自动锁定，顶栏可立即锁定
   - **外部控制**：开启本地服务后，已适配的外部应用可发现本机并读写设备连接状态
 
 ## 界面
 
 <table>
   <tr>
-    <td width="50%" align="center">
+    <td width="50%" align="center" valign="top">
       <img src="assets/screenshots/dark/devices.png" alt="设备页：设备清单与连接控制" /><br />
       设备 —— 设备清单、连接控制与排序
     </td>
-    <td width="50%" align="center">
+    <td width="50%" align="center" valign="top">
       <img src="assets/screenshots/dark/apps.png" alt="应用列表弹窗：搜索并打开设备上的应用" /><br />
       应用列表 —— 搜索设备上的应用，打开到当前或新窗口
     </td>
   </tr>
   <tr>
-    <td width="50%" align="center">
+    <td width="50%" align="center" valign="top">
       <img src="assets/screenshots/dark/video.png" alt="视频参数页" /><br />
       参数 —— 常用选项做成控件
     </td>
-    <td width="50%" align="center">
+    <td width="50%" align="center" valign="top">
       <img src="assets/screenshots/dark/advanced.png" alt="更多页：启动应用、网络与自定义参数" /><br />
       更多 —— 启动应用、网络与自定义参数
     </td>
   </tr>
   <tr>
-    <td width="50%" align="center">
+    <td width="50%" align="center" valign="top">
       <img src="assets/screenshots/dark/environment.png" alt="运行环境页" /><br />
       运行环境 —— 获取 scrcpy 与 adb 的入口
     </td>
-    <td width="50%" align="center">
-      <img src="assets/screenshots/dark/settings.png" alt="设置页：外观、字体、界面语言、外部控制、自动更新、托盘与日志设置" /><br />
-      设置 —— 外观、字体、语言、外部控制、更新、托盘与日志
+    <td width="50%" align="center" valign="top">
+      <img src="assets/screenshots/dark/settings.png" alt="设置页：外观、字体、界面语言、控制器、访问控制、外部控制、自动更新、托盘与日志设置" /><br />
+      设置 —— 外观、字体、语言、控制器、访问控制、外部控制、更新、托盘与日志
     </td>
   </tr>
 </table>

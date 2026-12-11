@@ -86,7 +86,7 @@
     LayoutList,
     LayoutGrid,
     StretchHorizontal,
-    Settings2,
+    Settings,
     Gamepad2,
   } from 'lucide-svelte';
 
@@ -1064,7 +1064,7 @@
       disabled={densityLocked}
       on:click={() => (displaySettingsOpen = true)}
     >
-      <Settings2 />
+      <Settings />
     </button>
   </span>
   <div class="spacer"></div>
