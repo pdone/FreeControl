@@ -61,31 +61,49 @@ FreeControl is a graphical shell around [scrcpy](https://github.com/Genymobile/s
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
-      <img src="assets/screenshots/dark/en/devices.png" alt="Devices page: device list and connection controls" /><br />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/en/devices.png" />
+        <img src="assets/screenshots/light/en/devices.png" alt="Devices page: device list and connection controls" />
+      </picture><br />
       Devices — device list, connection control and sorting
     </td>
     <td width="50%" align="center" valign="top">
-      <img src="assets/screenshots/dark/en/apps.png" alt="App list dialog: search and open an app on the device" /><br />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/en/apps.png" />
+        <img src="assets/screenshots/light/en/apps.png" alt="App list dialog: search and open an app on the device" />
+      </picture><br />
       App list — search the apps on a device and open one on the current mirror or in a new window
     </td>
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <img src="assets/screenshots/dark/en/video.png" alt="Video parameter page" /><br />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/en/video.png" />
+        <img src="assets/screenshots/light/en/video.png" alt="Video parameter page" />
+      </picture><br />
       Parameters — the common options as controls
     </td>
     <td width="50%" align="center" valign="top">
-      <img src="assets/screenshots/dark/en/advanced.png" alt="More page: launch app, network and custom arguments" /><br />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/en/advanced.png" />
+        <img src="assets/screenshots/light/en/advanced.png" alt="More page: launch app, network and custom arguments" />
+      </picture><br />
       More — launch app, network and custom arguments
     </td>
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <img src="assets/screenshots/dark/en/environment.png" alt="Runtime page" /><br />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/en/environment.png" />
+        <img src="assets/screenshots/light/en/environment.png" alt="Runtime page" />
+      </picture><br />
       Runtime — where scrcpy and adb are fetched
     </td>
     <td width="50%" align="center" valign="top">
-      <img src="assets/screenshots/dark/en/settings.png" alt="Settings page: appearance, fonts, interface language, controller, access control, external control, updates, tray and log settings" /><br />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/en/settings.png" />
+        <img src="assets/screenshots/light/en/settings.png" alt="Settings page: appearance, fonts, interface language, controller, access control, external control, updates, tray and log settings" />
+      </picture><br />
       Settings — appearance, fonts, language, controller, access control, external control, updates, tray and logs
     </td>
   </tr>
@@ -136,7 +154,7 @@ FreeControl/
 │  └─ tauri.conf.json      App and bundling config — the single source of the version number
 ├─ assets/
 │  ├─ icons/               Brand asset package (single source, with the icon build pipeline and its docs)
-│  └─ screenshots/         UI screenshots (six each under dark/ and dark/en/)
+│  └─ screenshots/         UI screenshots (dark and light sets, six each in zh and en)
 ├─ scripts/                Build-time scripts (icon sync, string and version checks, release notes)
 ├─ doc/                    Reference material (scrcpy docs, promo copy, first-generation archive)
 ├─ tests/                  Test fixtures

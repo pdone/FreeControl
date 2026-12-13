@@ -61,31 +61,49 @@ FreeControl 是 [scrcpy](https://github.com/Genymobile/scrcpy) 的图形外壳�
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
-      <img src="assets/screenshots/dark/devices.png" alt="设备页：设备清单与连接控制" /><br />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/devices.png" />
+        <img src="assets/screenshots/light/devices.png" alt="设备页：设备清单与连接控制" />
+      </picture><br />
       设备 —— 设备清单、连接控制与排序
     </td>
     <td width="50%" align="center" valign="top">
-      <img src="assets/screenshots/dark/apps.png" alt="应用列表弹窗：搜索并打开设备上的应用" /><br />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/apps.png" />
+        <img src="assets/screenshots/light/apps.png" alt="应用列表弹窗：搜索并打开设备上的应用" />
+      </picture><br />
       应用列表 —— 搜索设备上的应用，打开到当前或新窗口
     </td>
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <img src="assets/screenshots/dark/video.png" alt="视频参数页" /><br />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/video.png" />
+        <img src="assets/screenshots/light/video.png" alt="视频参数页" />
+      </picture><br />
       参数 —— 常用选项做成控件
     </td>
     <td width="50%" align="center" valign="top">
-      <img src="assets/screenshots/dark/advanced.png" alt="更多页：启动应用、网络与自定义参数" /><br />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/advanced.png" />
+        <img src="assets/screenshots/light/advanced.png" alt="更多页：启动应用、网络与自定义参数" />
+      </picture><br />
       更多 —— 启动应用、网络与自定义参数
     </td>
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <img src="assets/screenshots/dark/environment.png" alt="运行环境页" /><br />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/environment.png" />
+        <img src="assets/screenshots/light/environment.png" alt="运行环境页" />
+      </picture><br />
       运行环境 —— 获取 scrcpy 与 adb 的入口
     </td>
     <td width="50%" align="center" valign="top">
-      <img src="assets/screenshots/dark/settings.png" alt="设置页：外观、字体、界面语言、控制器、访问控制、外部控制、自动更新、托盘与日志设置" /><br />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/settings.png" />
+        <img src="assets/screenshots/light/settings.png" alt="设置页：外观、字体、界面语言、控制器、访问控制、外部控制、自动更新、托盘与日志设置" />
+      </picture><br />
       设置 —— 外观、字体、语言、控制器、访问控制、外部控制、更新、托盘与日志
     </td>
   </tr>
@@ -136,7 +154,7 @@ FreeControl/
 │  └─ tauri.conf.json      应用与打包配置 —— 版本号的单一来源
 ├─ assets/
 │  ├─ icons/               品牌资产包（唯一来源，含图标生成流程与用法说明）
-│  └─ screenshots/         界面截图（dark/ 与 dark/en/ 各六张）
+│  └─ screenshots/         界面截图（深色 / 浅色两套，各含中英各六张）
 ├─ scripts/                构建期脚本（图标同步、文案与版本校验、发行说明）
 ├─ doc/                    参考资料（scrcpy 文档、推广文案、第一代实现留档）
 ├─ tests/                  测试夹具
