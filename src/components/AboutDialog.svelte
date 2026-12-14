@@ -21,7 +21,9 @@
     compat,
     deviceCounts,
     proxies,
+    pushToast,
     runAppUpdateCheck,
+    toasts,
     updateOpenIntent,
   } from '../lib/store';
   import {
@@ -251,12 +253,27 @@
 
   function close(): void {
     // 下载中关闭即取消（与原型一致）；已校验完成的包由后端保留。
-    if (downloading) void cancelAppUpdate().catch(() => {});
+    // 取消反馈在这里统一发一次：关闭键与「取消下载」都经由本函数关闭。
+    if (downloading) {
+      void cancelAppUpdate().catch(() => {});
+      pushToast('info', $t('about.update.canceled'));
+    }
     aboutOpen.set(false);
   }
 
+  /** 低意图手势（遮罩 / Escape）在下载中不关闭，只提示停止入口；关闭键仍是明确的取消路径。 */
+  function guardedClose(): void {
+    if (downloading) {
+      // 页面级气泡不去重：同一提示还在显示时再次误触不应叠加。
+      const text = $t('about.update.closeBlocked');
+      if (!get(toasts).some((item) => item.text === text)) pushToast('info', text);
+      return;
+    }
+    close();
+  }
+
   function onKeydown(e: KeyboardEvent): void {
-    if (e.key === 'Escape' && $aboutOpen) close();
+    if (e.key === 'Escape' && $aboutOpen) guardedClose();
   }
 
   function hideImg(e: Event): void {
@@ -338,7 +355,6 @@
   }
 
   function cancelDownload(): void {
-    void cancelAppUpdate().catch(() => {});
     close();
   }
 
@@ -419,7 +435,7 @@
 <svelte:window on:keydown={onKeydown} />
 
 <div class="overlay about-overlay show" transition:fade={DIALOG_FADE}>
-  <div class="overlay-backdrop" role="presentation" use:backdropClose={close} />
+  <div class="overlay-backdrop" role="presentation" use:backdropClose={guardedClose} />
   <div
     class="modal about-modal"
     class:update-mode={view === 'update'}

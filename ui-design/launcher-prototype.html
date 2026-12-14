@@ -3217,6 +3217,8 @@
   "立即更新": "Update now",
   "重试": "Try again",
   "取消下载": "Cancel download",
+  "下载进行中，如需停止请点「取消下载」": "Download in progress. To stop it, choose Cancel download",
+  "已取消更新下载": "Update download canceled",
   "最小化": "Minimize",
   "最大化": "Maximize",
   "关闭": "Close",
@@ -6109,11 +6111,25 @@
     lucide.createIcons();
   }
   // 关：先加 .closing 播关闭动画，**动画播完**再由 animationend 收掉 .show —— 不是瞬隐。
-  // 下载中关闭即取消：清掉模拟定时器；产品侧由更新视图卸载时调用取消命令。
+  // 下载中关闭即取消：清掉模拟定时器并告知结果；产品侧由更新视图卸载时调用取消命令。
   function closeAbout(){
     if (!aboutModal.classList.contains('show')) return;
+    if (updateState === 'downloading') showPageToast('info', '已取消更新下载');
     clearUpdateTimers();
     aboutModal.classList.add('closing');
+  }
+  // 下载中的低意图关闭（遮罩 / Escape）不关闭，只提示停止入口；同一提示 4 秒内不重复。
+  let closeBlockedAt = 0;
+  function requestCloseAbout(){
+    if (updateState === 'downloading') {
+      const now = Date.now();
+      if (now - closeBlockedAt > 4000) {
+        closeBlockedAt = now;
+        showPageToast('info', '下载进行中，如需停止请点「取消下载」');
+      }
+      return;
+    }
+    closeAbout();
   }
   // 收 .show 的时机挂在**遮罩**的淡出动画上（面板缩放的 animationend 也冒泡到这里，按 animationName 滤掉）。
   aboutModal.addEventListener('animationend', e=>{
@@ -6124,10 +6140,10 @@
   });
   document.getElementById('aboutClose').addEventListener('click', closeAbout);
   // 点遮罩关闭：判据是「点到的就是遮罩本身」——点弹窗内部（含内容与按钮）不关
-  aboutModal.addEventListener('click', e=>{ if (e.target===aboutModal) closeAbout(); });
+  aboutModal.addEventListener('click', e=>{ if (e.target===aboutModal) requestCloseAbout(); });
   // Esc 关闭：只在本弹窗打开时生效
   document.addEventListener('keydown', e=>{
-    if (e.key==='Escape' && aboutModal.classList.contains('show')) closeAbout();
+    if (e.key==='Escape' && aboutModal.classList.contains('show')) requestCloseAbout();
   });
   // 品牌行入口：整行可点，且键盘可达（Enter / 空格）
   const brandRow=document.getElementById('brandRow');

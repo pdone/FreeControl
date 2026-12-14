@@ -1009,6 +1009,8 @@ export const en: Record<MessageKey, string> = {
   "about.update.restartApply": "Restart and update",
   "about.update.apply": "Update now",
   "about.update.cancelDownload": "Cancel download",
+  "about.update.closeBlocked": "Download in progress. To stop it, choose Cancel download",
+  "about.update.canceled": "Update download canceled",
   "about.update.switchChannel": "Switch channel",
   "about.update.switchChannelTip":
     "Stop the current channel and download again from another one (current progress is discarded)",
