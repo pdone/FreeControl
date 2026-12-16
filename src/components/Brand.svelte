@@ -30,6 +30,8 @@
     const el = e.target as HTMLImageElement;
     el.style.display = 'none';
   }
+
+  const isDev = import.meta.env.DEV;
 </script>
 
 <div
@@ -44,6 +46,8 @@
   </div>
   <div class="brand-text">
     <div class="name" style="font-size: 16px;">FreeControl</div>
-
+    {#if isDev}
+      <span class="debug-badge">Debug</span>
+    {/if}
   </div>
 </div>

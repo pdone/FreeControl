@@ -28,7 +28,7 @@ pub fn builtin_defaults() -> Value {
             "audioBuffer": 50, "audioOutBuffer": 10
         },
         "control": {
-            "noControl": false, "keyboard": "sdk", "noKeyRepeat": false,
+            "noControl": false, "keyboard": "uhid", "noKeyRepeat": false,
             "mouse": "sdk", "gamepad": "disabled", "shortMod": [],
             "showTouches": false, "turnScreenOff": false, "screenOffTimeout": 0,
             "stayAwake": false, "keepActive": false, "powerOffOnClose": false,
@@ -1225,7 +1225,7 @@ mod tests {
         );
         assert_eq!(
             resolve_args(&config, "device-a"),
-            vec!["-b 8M", "-m 1080", "--no-audio"]
+            vec!["-b 8M", "-m 1080", "--no-audio", "--keyboard=uhid"]
         );
     }
 

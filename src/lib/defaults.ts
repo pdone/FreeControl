@@ -4,13 +4,23 @@ import type { Defaults } from './types';
  * 三项输入模式的 scrcpy 默认取值（doc/scrcpy 的 `doc/keyboard.md` / `mouse.md` / `gamepad.md`：
  * 键盘与鼠标默认 `sdk`，手柄默认 `disabled`）。
  *
- * 界面出厂显示这三个值，但命令拼装会把「等于 scrcpy 默认」的取值跳过 —— 出厂状态仍不替用户
- * 预设 flag，行为由 scrcpy 自身决定。一次性归一（`migrateInputModes`）也以它为目标值。
+ * 命令拼装按「等于 scrcpy 默认」跳过对应 flag，一次性归一（`migrateInputModes`）也以它为目标值；
+ * 它不随界面出厂显示值（`FACTORY_INPUT_MODE_DEFAULTS`）变化。
  */
 export const INPUT_MODE_DEFAULTS = {
   keyboard: 'sdk',
   mouse: 'sdk',
   gamepad: 'disabled',
+} as const;
+
+/**
+ * 三项输入模式的出厂默认取值：在 scrcpy 默认之上把键盘改为 `uhid`。
+ * `sdk` 只支持 ASCII，电脑侧中文输入法会截获组词（issue #155）；`uhid` 把电脑键盘模拟成设备上的
+ * 物理键盘，支持全部字符与手机侧输入法，作为中文用户的可用默认。
+ */
+export const FACTORY_INPUT_MODE_DEFAULTS = {
+  ...INPUT_MODE_DEFAULTS,
+  keyboard: 'uhid',
 } as const;
 
 /**
@@ -86,12 +96,12 @@ export const BUILTIN_DEFAULTS: Defaults = {
   },
   control: {
     noControl: false,
-    // 输入模式显示 scrcpy 自身默认：出厂状态不产生这三个 flag，行为交给 scrcpy。
-    keyboard: INPUT_MODE_DEFAULTS.keyboard,
+    // 输入模式按出厂默认显示：键盘 uhid（支持中文输入），鼠标与手柄保持 scrcpy 默认。
+    keyboard: FACTORY_INPUT_MODE_DEFAULTS.keyboard,
     // 关 = 不传 `--no-key-repeat`，按住按键时照常转发重复事件（scrcpy 默认）。
     noKeyRepeat: false,
-    mouse: INPUT_MODE_DEFAULTS.mouse,
-    gamepad: INPUT_MODE_DEFAULTS.gamepad,
+    mouse: FACTORY_INPUT_MODE_DEFAULTS.mouse,
+    gamepad: FACTORY_INPUT_MODE_DEFAULTS.gamepad,
     // 空数组 = 不产生 `--shortcut-mod`，快捷键沿用 scrcpy 自身的默认修饰键。
     shortMod: [],
     showTouches: false,
@@ -187,8 +197,9 @@ const INPUT_MODE_KEYS = ['keyboard', 'mouse', 'gamepad'] as const;
 
 /**
  * 一次性归一（change `fix-input-mode-defaults`）：旧版从未把 `uhid` 下发，故升级时把
- * `defaults.control` 与各设备覆盖中的 `uhid` 改写为新的 scrcpy 默认值，保留升级前的实际
- * 输入行为；随后落下 `migrations.inputModeDefaults` 标记，用户之后主动选择 `uhid` 不再被归一。
+ * `defaults.control` 与各设备覆盖中的 `uhid` 改写为固定的 scrcpy 默认值（`INPUT_MODE_DEFAULTS`，
+ * 不随键盘出厂默认改为 `uhid` 而变），保留升级前的实际输入行为；随后落下
+ * `migrations.inputModeDefaults` 标记，用户之后主动选择 `uhid` 不再被归一。
  *
  * 只认恰好等于 `uhid` 的字符串；`sdk` / `aoa` / `disabled`、其它字段与自定义参数原样保留。
  * 无论是否改到取值都会补标记 —— 新装用户没有旧 `uhid`，同样需要在首次运行时落下标记。

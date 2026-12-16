@@ -1618,11 +1618,11 @@
             <div class="field"><span class="flabel">键盘（--keyboard）<span class="fhelp">
               <button class="fhelp-btn" type="button" aria-label="键盘（--keyboard）的说明"><i data-lucide="circle-help"></i></button>
               <span class="fhelp-panel"><span class="fhelp-title">键盘（--keyboard）</span><span class="fhelp-p">选择键盘事件的注入方式。</span><span class="fhelp-p">disabled 不向设备发送键盘事件；sdk 通过 Android 系统接口把事件投给应用；uhid 把电脑键盘模拟成设备上的物理键盘；aoa 用 AOAv2 协议模拟物理键盘，仅 USB 连接可用。</span><span class="fhelp-p">uhid 与 aoa 需要先在设备的「设置 → 系统 → 语言和输入法 → 物理键盘」里配好键盘布局。</span></span>
-            </span></span><div class="sel" data-g="control" data-k="keyboard" data-t="select" data-v="sdk">
-                <button class="sel-trigger" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="键盘（--keyboard）"><span class="sel-text">sdk</span><i data-lucide="chevron-down"></i></button>
+            </span></span><div class="sel" data-g="control" data-k="keyboard" data-t="select" data-v="uhid">
+                <button class="sel-trigger" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="键盘（--keyboard）"><span class="sel-text">uhid</span><i data-lucide="chevron-down"></i></button>
                 <div class="sel-list hidden" role="listbox" aria-label="键盘（--keyboard）">
-                  <button class="sel-opt" type="button" role="option" tabindex="-1" data-v="uhid" aria-selected="false">uhid</button>
-                  <button class="sel-opt" type="button" role="option" tabindex="-1" data-v="sdk" aria-selected="true">sdk</button>
+                  <button class="sel-opt" type="button" role="option" tabindex="-1" data-v="uhid" aria-selected="true">uhid</button>
+                  <button class="sel-opt" type="button" role="option" tabindex="-1" data-v="sdk" aria-selected="false">sdk</button>
                   <button class="sel-opt" type="button" role="option" tabindex="-1" data-v="aoa" aria-selected="false">aoa</button>
                   <button class="sel-opt" type="button" role="option" tabindex="-1" data-v="disabled" aria-selected="false">disabled</button>
                 </div>
@@ -3765,7 +3765,7 @@
     // 注意 `--new-display` 取空时**仍会下发该 flag、只是不带取值**，其余四个取空则不产生 flag（见 buildArgs）。
     source:   { videoSource:'display', displayMode:'main', displayId:0, displayImePolicy:'', newDisplayRes:'', newDisplayDpi:'', noVdDestroy:true, cameraFacing:'', cameraSize:'', cameraFps:'', cameraZoom:1, cameraTorch:false },
     audio:    { audioOff:true, audioSource:'output', audioCodec:'opus', audioEncoder:'', audioDup:false, audioBitrate:0, audioBuffer:50, audioOutBuffer:10 },
-    control:  { noControl:false, keyboard:'sdk', noKeyRepeat:false, mouse:'sdk', gamepad:'disabled', shortMod:[], showTouches:false, turnScreenOff:false, screenOffTimeout:0, stayAwake:false, keepActive:false, powerOffOnClose:false, clipboardOff:false },
+    control:  { noControl:false, keyboard:'uhid', noKeyRepeat:false, mouse:'sdk', gamepad:'disabled', shortMod:[], showTouches:false, turnScreenOff:false, screenOffTimeout:0, stayAwake:false, keepActive:false, powerOffOnClose:false, clipboardOff:false },
     record:   { recordOn:false, recordPath:'D:/Recordings/session.mp4', recordFormat:'mp4', recordOrientation:'0', noWindow:false, timeLimit:0, pauseOnExit:'false' },
     window:   { windowTitle:'', borderless:false, fullscreen:false, alwaysOnTop:false, aspectLockOff:false, bgColor:'#222222', windowWidth:0, windowHeight:0, windowX:0, windowY:0 },
     apps:     { startApp:'' },

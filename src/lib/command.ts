@@ -8,7 +8,7 @@
 // （`--window-title` 例外：它的判据只有「非空」，见下方窗口组），
 // 这样预览里的命令就是真正会执行的那条，且与界面上的改动一一对应。
 
-import { BUILTIN_DEFAULTS } from './defaults';
+import { BUILTIN_DEFAULTS, INPUT_MODE_DEFAULTS } from './defaults';
 import type { Defaults } from './types';
 import { invalidKeys, isBlank, type ParamErrors } from './validate';
 
@@ -378,15 +378,16 @@ export function buildArgs(
   // `-n/--no-control` 与 Flex Display 不兼容（doc/scrcpy 的 app/src/cli.c:3272）：flex 档不下发。
   if (bool(c.noControl) && !isFlex) add('control.noControl', '--no-control');
   // 输入模式只在取值与 scrcpy 默认不同时下发（默认：键盘 / 鼠标 `sdk`、手柄 `disabled`）。
-  // 判据比的是内置默认 —— 它是 scrcpy 默认的镜像；用户改过盘上的默认参数也不改变这一点。
-  if (str(c.keyboard) && str(c.keyboard) !== str(builtin.control?.keyboard)) {
+  // 判据对照 scrcpy 默认（`INPUT_MODE_DEFAULTS`），与出厂默认（键盘 `uhid`）解耦：
+  // 出厂默认的 `--keyboard=uhid` 照常下发，显式选回 `sdk` 时才省略。
+  if (str(c.keyboard) && str(c.keyboard) !== INPUT_MODE_DEFAULTS.keyboard) {
     add('control.keyboard', `--keyboard=${str(c.keyboard)}`);
   }
   if (bool(c.noKeyRepeat)) add('control.noKeyRepeat', '--no-key-repeat');
-  if (str(c.mouse) && str(c.mouse) !== str(builtin.control?.mouse)) {
+  if (str(c.mouse) && str(c.mouse) !== INPUT_MODE_DEFAULTS.mouse) {
     add('control.mouse', `--mouse=${str(c.mouse)}`);
   }
-  if (str(c.gamepad) && str(c.gamepad) !== str(builtin.control?.gamepad)) {
+  if (str(c.gamepad) && str(c.gamepad) !== INPUT_MODE_DEFAULTS.gamepad) {
     add('control.gamepad', `--gamepad=${str(c.gamepad)}`);
   }
   const mods = Array.isArray(c.shortMod) ? (c.shortMod as unknown[]).map(str).filter(Boolean) : [];

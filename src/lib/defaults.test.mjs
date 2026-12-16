@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { INPUT_MODE_DEFAULTS, migrateInputModes } from './defaults.ts';
+import {
+  BUILTIN_DEFAULTS,
+  FACTORY_INPUT_MODE_DEFAULTS,
+  INPUT_MODE_DEFAULTS,
+  migrateInputModes,
+} from './defaults.ts';
 
 const legacyConfig = () => ({
   defaults: {
@@ -17,6 +22,18 @@ const legacyConfig = () => ({
     dev2: { enabled: false, values: { control: { mouse: 'aoa' } } },
   },
   migrations: {},
+});
+
+test('键盘出厂默认为 uhid，scrcpy 默认与归一目标仍为 sdk', () => {
+  assert.deepEqual(INPUT_MODE_DEFAULTS, { keyboard: 'sdk', mouse: 'sdk', gamepad: 'disabled' });
+  assert.deepEqual(FACTORY_INPUT_MODE_DEFAULTS, {
+    keyboard: 'uhid',
+    mouse: 'sdk',
+    gamepad: 'disabled',
+  });
+  assert.equal(BUILTIN_DEFAULTS.control.keyboard, 'uhid');
+  assert.equal(BUILTIN_DEFAULTS.control.mouse, 'sdk');
+  assert.equal(BUILTIN_DEFAULTS.control.gamepad, 'disabled');
 });
 
 test('旧 uhid 一次性归一为 scrcpy 默认值并落下标记', () => {

@@ -333,6 +333,22 @@ textarea,
   font-weight: 600;
   letter-spacing: 0.3px;
 }
+/* 开发模式标识（仅 Vite dev / tauri dev 构建时由 Brand.svelte 渲染）：
+   产品名下方的小标签，颜色只取强调色派生，不新增色相；收起态随 .brand-text 一并隐藏。 */
+.brand .debug-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.3px;
+}
 /* 品牌行是「关于」弹窗的入口之一（spec「品牌标识」）：整行可点，故给指针与一处悬停反馈
    —— 只改产品名的颜色，不动这一行的几何与两态过渡。
    这两条原型（第 94–95 行）一直有、产品侧此前缺失，于是鼠标压在产品名上显示的是 I 形光标

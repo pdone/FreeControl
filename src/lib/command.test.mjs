@@ -184,3 +184,48 @@ test('主屏与摄像头源不下发 --display-ime-policy', () => {
   );
   assert.ok(virtual.includes('--display-ime-policy=local'));
 });
+
+// ── 输入模式默认值与跳过判定（change default-keyboard-uhid）────────────────
+
+test('出厂命令下发 --keyboard=uhid，鼠标与手柄不下发', () => {
+  const args = buildArgs(BUILTIN_DEFAULTS);
+  assert.ok(args.includes('--keyboard=uhid'));
+  assert.ok(!args.some((a) => a.startsWith('--mouse')));
+  assert.ok(!args.some((a) => a.startsWith('--gamepad')));
+});
+
+test('显式选择 sdk 不产生 --keyboard，uhid 与其它取值照常下发', () => {
+  const sdk = buildArgs(mergeParams(BUILTIN_DEFAULTS, { control: { keyboard: 'sdk' } }));
+  assert.ok(!sdk.some((a) => a.startsWith('--keyboard')));
+
+  for (const mode of ['uhid', 'aoa', 'disabled']) {
+    const args = buildArgs(mergeParams(BUILTIN_DEFAULTS, { control: { keyboard: mode } }));
+    assert.ok(args.includes(`--keyboard=${mode}`), mode);
+  }
+});
+
+test('鼠标与手柄默认仍按 scrcpy 默认跳过，非默认取值照常下发', () => {
+  const args = buildArgs(
+    mergeParams(BUILTIN_DEFAULTS, { control: { mouse: 'uhid', gamepad: 'uhid' } }),
+  );
+  assert.ok(args.includes('--keyboard=uhid'));
+  assert.ok(args.includes('--mouse=uhid'));
+  assert.ok(args.includes('--gamepad=uhid'));
+});
+
+test('全局默认 uhid 被设备覆盖为 sdk 时不下发 --keyboard', () => {
+  const params = mergeParams(mergeParams(BUILTIN_DEFAULTS, {}), {
+    control: { keyboard: 'sdk' },
+  });
+  const args = buildArgs(params, undefined, new Set(['control.keyboard']));
+  assert.ok(!args.some((a) => a.startsWith('--keyboard')));
+});
+
+test('设备覆盖 uhid 时同名 flag 只保留一份', () => {
+  const params = mergeParams(mergeParams(BUILTIN_DEFAULTS, {}), {
+    control: { keyboard: 'uhid' },
+  });
+  const args = buildArgs(params, undefined, new Set(['control.keyboard']));
+  assert.equal(args.filter((a) => a.startsWith('--keyboard')).length, 1);
+  assert.ok(args.includes('--keyboard=uhid'));
+});

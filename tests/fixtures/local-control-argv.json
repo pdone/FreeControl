@@ -38,7 +38,7 @@
     },
     "control": {
       "noControl": false,
-      "keyboard": "sdk",
+      "keyboard": "uhid",
       "noKeyRepeat": false,
       "mouse": "sdk",
       "gamepad": "disabled",
@@ -91,7 +91,8 @@
       "override": null,
       "errors": [],
       "expected": [
-        "--no-audio"
+        "--no-audio",
+        "--keyboard=uhid"
       ]
     },
     {
@@ -106,7 +107,8 @@
       "expected": [
         "--new-display",
         "--no-vd-destroy-content",
-        "--no-audio"
+        "--no-audio",
+        "--keyboard=uhid"
       ]
     },
     {
@@ -122,7 +124,8 @@
         "--new-display",
         "--no-vd-destroy-content",
         "--flex-display",
-        "--no-audio"
+        "--no-audio",
+        "--keyboard=uhid"
       ]
     },
     {
@@ -136,7 +139,8 @@
       "errors": [],
       "expected": [
         "--video-source=camera",
-        "--no-audio"
+        "--no-audio",
+        "--keyboard=uhid"
       ]
     },
     {
@@ -295,7 +299,8 @@
       "override": null,
       "errors": [],
       "expected": [
-        "--no-audio"
+        "--no-audio",
+        "--keyboard=uhid"
       ]
     },
     {
@@ -325,6 +330,7 @@
         "--no-vd-destroy-content",
         "--flex-display",
         "--no-audio",
+        "--keyboard=uhid",
         "--crop=9:9:0:0",
         "--no-control"
       ]
@@ -363,6 +369,7 @@
         "--camera-zoom=2",
         "--camera-torch",
         "--no-audio",
+        "--keyboard=uhid",
         "--window-width=100",
         "--window-height=200"
       ]
@@ -381,6 +388,7 @@
       "errors": [],
       "expected": [
         "--no-audio",
+        "--keyboard=uhid",
         "--no-window"
       ]
     },
@@ -399,6 +407,7 @@
       "expected": [
         "--hwdec=disabled",
         "--no-audio",
+        "--keyboard=uhid",
         "--no-window"
       ]
     },
@@ -416,7 +425,8 @@
       "expected": [
         "--new-display=1920x1080",
         "--no-vd-destroy-content",
-        "--no-audio"
+        "--no-audio",
+        "--keyboard=uhid"
       ]
     },
     {
@@ -433,7 +443,8 @@
       "expected": [
         "--new-display=/160",
         "--no-vd-destroy-content",
-        "--no-audio"
+        "--no-audio",
+        "--keyboard=uhid"
       ]
     },
     {
@@ -452,7 +463,8 @@
       "expected": [
         "--new-display=/160",
         "--no-vd-destroy-content",
-        "--no-audio"
+        "--no-audio",
+        "--keyboard=uhid"
       ]
     },
     {
@@ -478,6 +490,7 @@
         "-b 8M",
         "-m 1080",
         "--no-audio",
+        "--keyboard=uhid",
         "--foo",
         "value1",
         "value2"
@@ -503,6 +516,7 @@
       "expected": [
         "-m 1920",
         "--no-audio",
+        "--keyboard=uhid",
         "--video-bit-rate=3M"
       ]
     },
@@ -524,7 +538,8 @@
       "errors": [],
       "expected": [
         "--max-fps=30",
-        "--no-audio"
+        "--no-audio",
+        "--keyboard=uhid"
       ]
     },
     {
@@ -544,7 +559,8 @@
       "errors": [],
       "expected": [
         "--max-fps=60",
-        "--no-audio"
+        "--no-audio",
+        "--keyboard=uhid"
       ]
     },
     {
@@ -558,6 +574,7 @@
       "errors": [],
       "expected": [
         "--no-audio",
+        "--keyboard=uhid",
         "--title",
         "a b",
         "c d",
@@ -577,6 +594,7 @@
       "errors": [],
       "expected": [
         "--no-audio",
+        "--keyboard=uhid",
         "--foo=a",
         "--foo=b"
       ]
@@ -604,7 +622,8 @@
       "expected": [
         "-b 4M",
         "-m 1080",
-        "--no-audio"
+        "--no-audio",
+        "--keyboard=uhid"
       ]
     },
     {
@@ -641,6 +660,7 @@
       "expected": [
         "--video-codec=bad",
         "--no-audio",
+        "--keyboard=uhid",
         "--background-color=bad"
       ]
     },
@@ -655,7 +675,8 @@
       "errors": [],
       "expected": [
         "--angle=",
-        "--no-audio"
+        "--no-audio",
+        "--keyboard=uhid"
       ]
     }
   ]
