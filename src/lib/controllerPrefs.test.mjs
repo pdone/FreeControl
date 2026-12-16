@@ -14,7 +14,12 @@ test('默认启用第一代八键，最近任务停用', () => {
   assert.deepEqual(DEFAULT_CONTROLLER_PREFS.enabled, CONTROLLER_BUTTON_IDS.slice(0, 8));
   assert.deepEqual(DEFAULT_CONTROLLER_PREFS.disabled, ['recents']);
   assert.equal(DEFAULT_CONTROLLER_PREFS.autoShow, false);
-  assert.equal(DEFAULT_CONTROLLER_PREFS.dock, 'left');
+  assert.equal(DEFAULT_CONTROLLER_PREFS.dock, 'right');
+});
+
+test('存量显式取值不被改写', () => {
+  const prefs = resolveControllerPrefs({ dock: 'left' });
+  assert.equal(prefs.dock, 'left');
 });
 
 test('九个按钮都有文案与动作映射', () => {
@@ -45,7 +50,7 @@ test('缺省、非法结构与未知位置回退默认', () => {
     disabled: [],
   });
   assert.equal(prefs.autoShow, false);
-  assert.equal(prefs.dock, 'left');
+  assert.equal(prefs.dock, 'right');
   assert.deepEqual(prefs.enabled, CONTROLLER_BUTTON_IDS.slice(0, 8));
   assert.deepEqual(prefs.disabled, ['recents']);
 });

@@ -513,7 +513,7 @@ pub struct ControllerPrefs {
     /// 连接后是否自动显示控制器；出厂关闭。
     #[serde(default, deserialize_with = "deserialize_lossy_bool")]
     pub auto_show: bool,
-    /// 吸附位置："left" | "right" | "bottom"；出厂左。
+    /// 吸附位置："left" | "right" | "bottom"；出厂右。
     #[serde(
         default = "default_controller_dock",
         deserialize_with = "deserialize_controller_dock"
@@ -534,7 +534,7 @@ pub struct ControllerPrefs {
 }
 
 fn default_controller_dock() -> String {
-    CONTROLLER_DOCK_LEFT.to_string()
+    CONTROLLER_DOCK_RIGHT.to_string()
 }
 
 fn default_controller_enabled() -> Vec<String> {
@@ -548,7 +548,7 @@ fn default_controller_disabled() -> Vec<String> {
     vec!["recents".to_string()]
 }
 
-/// 吸附位置的宽容反序列化：只接受字符串，其它结构按出厂左处理。
+/// 吸附位置的宽容反序列化：只接受字符串，其它结构按出厂值（右）处理。
 fn deserialize_controller_dock<'de, D>(deserializer: D) -> Result<String, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -592,7 +592,7 @@ impl Default for ControllerPrefs {
 
 impl ControllerPrefs {
     /// 加载 / 合并前归一化：未知按钮丢弃、重复去重、启用为空回退第一代八键、
-    /// 缺失的已知按钮补进未启用区、非法吸附位置回退左。
+    /// 缺失的已知按钮补进未启用区、非法吸附位置回退出厂值（右）。
     pub fn normalize(&mut self) {
         if !matches!(
             self.dock.as_str(),
@@ -1395,7 +1395,7 @@ pub fn load_config_from(path: &Path) -> Result<AppConfig, String> {
     cfg.tray.normalize();
     // 访问密码归一化：未知时机退从不；哈希与盐缺一即整对清空。
     cfg.access.normalize();
-    // 控制器偏好归一化：按钮目录补齐、未知项丢弃、吸附位置回退左。
+    // 控制器偏好归一化：按钮目录补齐、未知项丢弃、吸附位置回退出厂值（右）。
     cfg.controller.normalize();
     // 设备排序偏好归一化：旧配置没有该段时按手动 + 登记顺序补齐。
     cfg.device_list.normalize(&cfg.devices);
@@ -3068,7 +3068,7 @@ mod tests {
         fs::write(&path, r#"{"devices":[]}"#).unwrap();
         let defaults = load_config_from(&path).unwrap();
         assert!(!defaults.controller.auto_show);
-        assert_eq!(defaults.controller.dock, CONTROLLER_DOCK_LEFT);
+        assert_eq!(defaults.controller.dock, CONTROLLER_DOCK_RIGHT);
         assert_eq!(defaults.controller.enabled.len(), 8);
         assert_eq!(defaults.controller.disabled, vec!["recents".to_string()]);
 
@@ -3079,7 +3079,7 @@ mod tests {
         .unwrap();
         let lossy = load_config_from(&path).unwrap();
         assert!(!lossy.controller.auto_show);
-        assert_eq!(lossy.controller.dock, CONTROLLER_DOCK_LEFT);
+        assert_eq!(lossy.controller.dock, CONTROLLER_DOCK_RIGHT);
         assert_eq!(lossy.controller.enabled, vec!["home".to_string()]);
         assert_eq!(
             lossy.controller.disabled,

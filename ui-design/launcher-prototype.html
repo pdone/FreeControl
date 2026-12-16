@@ -295,6 +295,10 @@
   .sec-head { margin-bottom: 16px; }
   .sec-head h2 { font-size: 17px; font-weight: 600; }
   .sec-head p { color: var(--text-faint); font-size: 12.5px; margin-top: 3px; }
+  .doc-footer { margin-top: 12px; }
+  .doc-link { display: inline-flex; align-items: center; gap: 4px; color: var(--text-dim); font-size: 12.5px; text-decoration: none; }
+  .doc-link svg { width: 12px; height: 12px; stroke-width: 1.7; flex: none; transform: translateY(-0.5px); }
+  .doc-link:hover { color: var(--accent-text); text-decoration: underline; }
 
   /* 通用隐藏开关（此前只有 .dev-params.hidden，导致 cameraCard / mWifiField 等"设了 hidden 却依然显示"） */
   .hidden { display: none; }
@@ -1696,6 +1700,7 @@
               <div class="hint">单位：秒；0 / 留空 = 不修改设备设置</div></div>
           </div>
         </div>
+        <div class="doc-footer"><a class="doc-link" href="https://github.com/Genymobile/scrcpy/blob/master/doc/shortcuts.md" target="_blank" rel="noopener noreferrer"><i data-lucide="external-link"></i>scrcpy 快捷键文档</a></div>
       </section>
 
       <!-- ============ 录制 ============ -->
@@ -2162,7 +2167,7 @@
           </div>
 
           <!-- 控制器（与产品 SettingsPage 同稿）：自动显示、吸附位置与功能按钮入口。
-               取值按产品默认：自动显示关、吸附位置左、九个按钮中启用八个。
+               取值按产品默认：自动显示关、吸附位置右、九个按钮中启用八个。
                「配置」只呈现入口与数量，按钮配置弹窗不在原型范围内（design D1）。 -->
           <div class="card" id="controllerCard">
             <h3>控制器</h3>
@@ -2181,8 +2186,8 @@
                 <span class="fhelp-panel"><span class="fhelp-title">吸附位置</span><span class="fhelp-p">Windows 上控制器会跟随投屏窗口吸附在左侧、右侧或下方；其他平台按该位置决定初始摆放，之后可自由拖动。</span></span>
               </span></span>
               <div class="seg" id="controllerDock">
-                <button class="active" data-v="left">左侧</button>
-                <button data-v="right">右侧</button>
+                <button data-v="left">左侧</button>
+                <button class="active" data-v="right">右侧</button>
                 <button data-v="bottom">底部</button>
               </div>
             </div>
@@ -2610,6 +2615,7 @@
     "cpu": ["svg",{},[["rect",{"width":"16","height":"16","x":"4","y":"4","rx":"2"}],["rect",{"width":"6","height":"6","x":"9","y":"9","rx":"1"}],["path",{"d":"M15 2v2"}],["path",{"d":"M15 20v2"}],["path",{"d":"M2 15h2"}],["path",{"d":"M2 9h2"}],["path",{"d":"M20 15h2"}],["path",{"d":"M20 9h2"}],["path",{"d":"M9 2v2"}],["path",{"d":"M9 20v2"}]]],
     "disc": ["svg",{},[["circle",{"cx":"12","cy":"12","r":"10"}],["circle",{"cx":"12","cy":"12","r":"2"}]]],
     "download": ["svg",{},[["path",{"d":"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"}],["polyline",{"points":"7 10 12 15 17 10"}],["line",{"x1":"12","x2":"12","y1":"15","y2":"3"}]]],
+    "external-link": ["svg",{},[["path",{"d":"M15 3h6v6"}],["path",{"d":"M10 14 21 3"}],["path",{"d":"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"}]]],
     "eye": ["svg",{},[["path",{"d":"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"}],["circle",{"cx":"12","cy":"12","r":"3"}]]],
     "file-code": ["svg",{},[["path",{"d":"M10 12.5 8 15l2 2.5"}],["path",{"d":"m14 12.5 2 2.5-2 2.5"}],["path",{"d":"M14 2v4a2 2 0 0 0 2 2h4"}],["path",{"d":"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"}]]],
     "folder": ["svg",{},[["path",{"d":"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"}]]],
@@ -2790,6 +2796,7 @@
   "关闭时保留内容（--no-vd-destroy-content）": "Keep content when closed (--no-vd-destroy-content)",
   "关闭虚拟显示器时，把其中运行的应用移到主屏，而不是随虚拟屏一起销毁。": "When closing a virtual display, move apps running on it to the main display instead of destroying them with the virtual display.",
   "只在虚拟显示器与 Flex Display 下有意义。": "Only meaningful with a virtual display or Flex Display.",
+  "scrcpy 快捷键文档": "scrcpy shortcut reference",
   "移到主屏而非销毁": "Move apps to the main display instead of destroying them",
   "摄像头朝向（--camera-facing）": "Camera facing (--camera-facing)",
   "按朝向选择设备摄像头：front 前置、back 后置、external 外接。": "Choose the device camera by facing direction: front, back, or external.",

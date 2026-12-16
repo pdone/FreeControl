@@ -414,6 +414,7 @@ export const zh = {
   "param.audio.audioOutBuffer.detail2": "除非确有需要不要改动：改小更容易出现播放断续。",
   "param.control.title": "控制",
   "param.control.subtitle": "键鼠/手柄注入方式、快捷键、屏幕与剪贴板行为。",
+  "param.control.shortcuts.link": "scrcpy 快捷键文档",
   "param.control.input.title": "输入注入",
   "param.control.noControl.hint": "禁用设备控制",
   "param.control.noControl.detail1": "只镜像、不注入：鼠标与键盘事件都不发给设备，等于只读查看。",

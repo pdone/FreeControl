@@ -434,6 +434,7 @@ export const en: Record<MessageKey, string> = {
   "param.audio.audioOutBuffer.detail2": "Do not change it unless necessary: a smaller buffer makes playback dropouts more likely.",
   "param.control.title": "Control",
   "param.control.subtitle": "Keyboard/mouse/gamepad injection, shortcuts, screen and clipboard behavior.",
+  "param.control.shortcuts.link": "scrcpy shortcut reference",
   "param.control.input.title": "Input injection",
   "param.control.noControl.hint": "Disable device control",
   "param.control.noControl.detail1": "Mirror only, no injection: mouse and keyboard events are not sent to the device, making it read-only.",

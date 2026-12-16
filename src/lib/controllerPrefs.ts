@@ -24,7 +24,7 @@ export const DEFAULT_CONTROLLER_ENABLED: ControllerButtonId[] = [
 
 export const DEFAULT_CONTROLLER_PREFS: ControllerPrefs = {
   autoShow: false,
-  dock: 'left',
+  dock: 'right',
   enabled: [...DEFAULT_CONTROLLER_ENABLED],
   disabled: ['recents'],
 };
@@ -79,7 +79,7 @@ export function resolveControllerPrefs(raw: unknown): ControllerPrefs {
       ? (raw as Record<string, unknown>)
       : {};
 
-  const dock = isControllerDock(source.dock) ? source.dock : 'left';
+  const dock = isControllerDock(source.dock) ? source.dock : 'right';
   const autoShow = source.autoShow === true;
 
   const seen = new Set<string>();
