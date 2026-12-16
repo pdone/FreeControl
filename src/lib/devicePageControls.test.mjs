@@ -30,10 +30,51 @@ test('只认显式 false，缺键与非布尔按显示', () => {
   assert.equal(controls.appList, true);
   assert.equal(controls.controller, true);
   assert.equal(controls.delete, true);
+  assert.equal(controls.dragHandle, true);
+  assert.equal(controls.deviceIdentifier, true);
+  assert.equal(controls.connectionKind, true);
+  assert.equal(controls.deviceStatus, true);
+  assert.equal(controls.lastConnected, true);
 });
 
-test('全显判定只随八项变化', () => {
-  assert.equal(DEVICE_PAGE_CONTROL_IDS.length, 8);
+test('老配置只有旧八键时新增五字段按显示补齐', () => {
+  const controls = resolveDevicePageControls({
+    connectAll: false,
+    disconnectAll: false,
+    sort: false,
+    displayMode: false,
+    appList: false,
+    params: false,
+    controller: false,
+    delete: false,
+  });
+  assert.equal(controls.connectAll, false);
+  assert.equal(controls.delete, false);
+  assert.equal(controls.dragHandle, true);
+  assert.equal(controls.deviceIdentifier, true);
+  assert.equal(controls.connectionKind, true);
+  assert.equal(controls.deviceStatus, true);
+  assert.equal(controls.lastConnected, true);
+});
+
+test('新增五字段逐项只认显式 false', () => {
+  const controls = resolveDevicePageControls({
+    dragHandle: false,
+    deviceIdentifier: false,
+    connectionKind: 'false',
+    deviceStatus: null,
+    lastConnected: 0,
+  });
+  assert.equal(controls.dragHandle, false);
+  assert.equal(controls.deviceIdentifier, false);
+  assert.equal(controls.connectionKind, true);
+  assert.equal(controls.deviceStatus, true);
+  assert.equal(controls.lastConnected, true);
+  assert.equal(controls.connectAll, true);
+});
+
+test('全显判定只随十三项变化', () => {
+  assert.equal(DEVICE_PAGE_CONTROL_IDS.length, 13);
   assert.equal(allDevicePageControlsVisible(DEFAULT_DEVICE_PAGE_CONTROLS), true);
   for (const id of DEVICE_PAGE_CONTROL_IDS) {
     assert.equal(
@@ -43,10 +84,11 @@ test('全显判定只随八项变化', () => {
   }
 });
 
-test('全隐判定只随八项变化', () => {
+test('全隐判定只随十三项变化', () => {
   const hidden = { ...DEFAULT_DEVICE_PAGE_CONTROLS };
   for (const id of DEVICE_PAGE_CONTROL_IDS) hidden[id] = false;
   assert.equal(allDevicePageControlsHidden(hidden), true);
   assert.equal(allDevicePageControlsHidden(DEFAULT_DEVICE_PAGE_CONTROLS), false);
   assert.equal(allDevicePageControlsHidden({ ...hidden, params: true }), false);
+  assert.equal(allDevicePageControlsHidden({ ...hidden, lastConnected: true }), false);
 });

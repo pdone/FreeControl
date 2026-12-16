@@ -1,6 +1,6 @@
 import type { DevicePageControlId, DevicePageControls } from './types';
 
-/** 设备页八个可显隐入口的固定顺序；弹窗分组与遍历共用。 */
+/** 设备页八个入口与五个设备卡片字段的固定显示顺序；弹窗分组与遍历共用。 */
 export const DEVICE_PAGE_CONTROL_IDS = [
   'connectAll',
   'disconnectAll',
@@ -10,6 +10,11 @@ export const DEVICE_PAGE_CONTROL_IDS = [
   'params',
   'controller',
   'delete',
+  'dragHandle',
+  'deviceIdentifier',
+  'connectionKind',
+  'deviceStatus',
+  'lastConnected',
 ] as const satisfies readonly DevicePageControlId[];
 
 export const DEFAULT_DEVICE_PAGE_CONTROLS: DevicePageControls = {
@@ -21,6 +26,11 @@ export const DEFAULT_DEVICE_PAGE_CONTROLS: DevicePageControls = {
   params: true,
   controller: true,
   delete: true,
+  dragHandle: true,
+  deviceIdentifier: true,
+  connectionKind: true,
+  deviceStatus: true,
+  lastConnected: true,
 };
 
 /**

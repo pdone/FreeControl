@@ -1115,6 +1115,8 @@
       {@const s = $deviceStatus[d.id] ?? 'unknown'}
       {@const appListReason = appListBlockedReason(d, s, $envStatus)}
       {@const paramsOn = isOverrideActive(ovById[d.id])}
+      {@const metaLast = visibleControls.lastConnected && s !== 'connected' && !!d.lastSessionStartedAt}
+      {@const showMeta = visibleControls.connectionKind || visibleControls.deviceStatus || metaLast || !!rowErr[d.id] || (issuesByDevice[d.id]?.length ?? 0) > 0}
       <div
         class="dev-card"
         class:compact={compactView}
@@ -1132,23 +1134,25 @@
           on:click={(e) => onCardClick(e, d.id)}
           on:keydown={(e) => onCardKeydown(e, d.id)}
         >
-          <button
-            type="button"
-            bind:this={handleEls[d.id]}
-            class="dev-handle"
-            class:active={drag?.id === d.id || keyDrag?.id === d.id}
-            class:busy={sortBusy}
-            disabled={visibleDevices.length < 2 || editingId !== null}
-            aria-disabled={sortBusy || undefined}
-            aria-label={$t('device.sort.handle', { alias: d.alias })}
-            on:pointerdown={(e) => onHandlePointerDown(e, d)}
-            on:keydown={(e) => onHandleKeydown(e, d)}
-            on:blur={onHandleBlur}
-            on:click|stopPropagation
-            on:dblclick|stopPropagation
-          >
-            <GripVertical />
-          </button>
+          {#if visibleControls.dragHandle}
+            <button
+              type="button"
+              bind:this={handleEls[d.id]}
+              class="dev-handle"
+              class:active={drag?.id === d.id || keyDrag?.id === d.id}
+              class:busy={sortBusy}
+              disabled={visibleDevices.length < 2 || editingId !== null}
+              aria-disabled={sortBusy || undefined}
+              aria-label={$t('device.sort.handle', { alias: d.alias })}
+              on:pointerdown={(e) => onHandlePointerDown(e, d)}
+              on:keydown={(e) => onHandleKeydown(e, d)}
+              on:blur={onHandleBlur}
+              on:click|stopPropagation
+              on:dblclick|stopPropagation
+            >
+              <GripVertical />
+            </button>
+          {/if}
           <span class="status-dot {s}"></span>
           <div class="dev-id">
             <div class="dev-alias">
@@ -1180,7 +1184,7 @@
               <!-- 连接标识是技术值，要保持可复制（scrcpy 的 -s 取值）：
                    用语义类名进白名单，而不是靠 `:nth-child` 这类结构选择器指它。
                    放在名称行、别名与改名入口之后：详情行只留短信息，窄窗口下不折成多行。 -->
-              {#if !compactView}
+              {#if !compactView && visibleControls.deviceIdentifier}
                 {#if portEditId === d.id}
                   <span class="dev-cid">{d.ip}:</span>
                   <input
@@ -1216,10 +1220,12 @@
               {/if}
               {#if compactView}
                 <!-- 简洁模式把连接方式标识与问题图标留在名称行：详情行整行不渲染。 -->
-                <span class="tag {d.kind}">
-                  {#if d.kind === 'usb'}<Usb />{:else}<Wifi />{/if}
-                  {d.kind === 'usb' ? 'USB' : 'WiFi'}
-                </span>
+                {#if visibleControls.connectionKind}
+                  <span class="tag {d.kind}">
+                    {#if d.kind === 'usb'}<Usb />{:else}<Wifi />{/if}
+                    {d.kind === 'usb' ? 'USB' : 'WiFi'}
+                  </span>
+                {/if}
                 {#each issuesByDevice[d.id] ?? [] as issue (issue.label)}
                   <DeviceIssueBadge
                     label={issue.label}
@@ -1232,32 +1238,40 @@
                 {/each}
               {/if}
             </div>
-            {#if !compactView}
+            {#if !compactView && showMeta}
             <div class="dev-meta">
               <!-- 连接方式的标识带图标（与原型同稿）：两种连接方式不读文字也能区分。
                    两枚标识同取强调色族（见 app.css 的 .tag.usb / .tag.wifi）——
                    类别标识不各自占一个色相，颜色留给状态与警示。 -->
-              <span class="tag {d.kind}">
-                {#if d.kind === 'usb'}<Usb />{:else}<Wifi />{/if}
-                {d.kind === 'usb' ? 'USB' : 'WiFi'}
-              </span>
-              <span>·</span>
-              <span class="status-text {s}">{statusLabel(s, $t)}</span>
-              {#if s === 'offline'}
-                <span class="status-text offline">
-                  {#if d.kind === 'wifi'}
-                    {$t('device.offlineTryConnect')}
-                  {:else}
-                    {d.connectionId
-                      ? $t('device.offlineNotConnectable')
-                      : $t('device.offlineSerialPending')}
-                  {/if}
+              {#if visibleControls.connectionKind}
+                <span class="tag {d.kind}">
+                  {#if d.kind === 'usb'}<Usb />{:else}<Wifi />{/if}
+                  {d.kind === 'usb' ? 'USB' : 'WiFi'}
                 </span>
               {/if}
-              {#if s !== 'connected' && d.lastSessionStartedAt}
+              {#if visibleControls.connectionKind && visibleControls.deviceStatus}
+                <span>·</span>
+              {/if}
+              {#if visibleControls.deviceStatus}
+                <span class="status-text {s}">{statusLabel(s, $t)}</span>
+                {#if s === 'offline'}
+                  <span class="status-text offline">
+                    {#if d.kind === 'wifi'}
+                      {$t('device.offlineTryConnect')}
+                    {:else}
+                      {d.connectionId
+                        ? $t('device.offlineNotConnectable')
+                        : $t('device.offlineSerialPending')}
+                    {/if}
+                  </span>
+                {/if}
+              {/if}
+              {#if metaLast && (visibleControls.connectionKind || visibleControls.deviceStatus)}
+                <span>·</span>
+              {/if}
+              {#if metaLast && d.lastSessionStartedAt}
                 <!-- 已连接时不在卡上重复会话现场：PID 与窗口坐标在会话启动日志（含实际下发的
                      --window-x / --window-y）与「日志」页的运行会话里可查。 -->
-                <span>·</span>
                 <span class="sess-hint">
                   {$t('device.lastConnectedAt', {
                     time: relativeTimeText(d.lastSessionStartedAt, now, $t),

@@ -310,7 +310,7 @@ export type UiScale = '100' | '115' | '130' | '150';
  */
 export type DeviceListDensity = 'detailed' | 'compact';
 
-/** 设备页八个入口的显隐标识（`ui.devicePageControls` 的键）。 */
+/** 设备页八个入口与五个设备卡片字段的显隐标识（`ui.devicePageControls` 的键）。 */
 export type DevicePageControlId =
   | 'connectAll'
   | 'disconnectAll'
@@ -319,12 +319,17 @@ export type DevicePageControlId =
   | 'appList'
   | 'params'
   | 'controller'
-  | 'delete';
+  | 'delete'
+  | 'dragHandle'
+  | 'deviceIdentifier'
+  | 'connectionKind'
+  | 'deviceStatus'
+  | 'lastConnected';
 
 /**
- * 设备页入口显隐（`ui.devicePageControls`）：`true` = 显示，出厂全部 `true`。
+ * 设备页入口与设备卡片字段显隐（`ui.devicePageControls`）：`true` = 显示，出厂全部 `true`。
  *
- * 只控制入口是否渲染，不承载排序方式、显示模式值（仍存于 `ui.deviceListDensity`）、
+ * 只控制入口或字段是否渲染，不承载排序方式、显示模式值（仍存于 `ui.deviceListDensity`）、
  * 参数或设备数据；后端对缺键、非布尔与整段非法一律按显示兜底，前端
  * `resolveDevicePageControls()` 做同样的合并。
  */
@@ -337,6 +342,11 @@ export interface DevicePageControls {
   params: boolean;
   controller: boolean;
   delete: boolean;
+  dragHandle: boolean;
+  deviceIdentifier: boolean;
+  connectionKind: boolean;
+  deviceStatus: boolean;
+  lastConnected: boolean;
 }
 
 /** 悬浮控制器的稳定按钮标识。 */
@@ -415,7 +425,7 @@ export interface ScreenshotResult {
  * - `uiScale`：`100`（出厂默认）/ `115` / `130` / `150`，整体等比缩放；
  * - `deviceListDensity`：设备显示模式（存储键沿用旧名）：`detailed`（出厂默认，详细模式）
  *   / `compact`（简洁模式）；
- * - `devicePageControls`：设备页八个入口的显隐，出厂全部显示；
+ * - `devicePageControls`：设备页入口与设备卡片字段的显隐，出厂全部显示；
  * - `uiFont` / `codeFont`：界面字体与代码字体的族名；`null` 表示系统默认。
  *
  * 后端把未知语言、未知主题、非法主题色、未知缩放档位与非字符串字体字段一律退化为
@@ -429,7 +439,7 @@ export interface UiPrefs {
   uiScale: UiScale;
   /** 设备显示模式（存储键沿用 `ui.deviceListDensity`）：出厂 `detailed`，界面称「详细模式」/「简洁模式」。 */
   deviceListDensity: DeviceListDensity;
-  /** 设备页入口显隐（`ui.devicePageControls`）：出厂全部显示。 */
+  /** 设备页入口与设备卡片字段显隐（`ui.devicePageControls`）：出厂全部显示。 */
   devicePageControls: DevicePageControls;
   uiFont: string | null;
   codeFont: string | null;

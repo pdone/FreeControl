@@ -442,7 +442,7 @@ pub const DEVICE_DENSITY_COMPACT: &str = "compact";
 /// 出厂默认设备显示模式：详细模式（与引入该设置之前的呈现一致）。
 pub const DEFAULT_DEVICE_DENSITY: &str = DEVICE_DENSITY_DETAILED;
 
-/// 设备页七个入口的显隐偏好（`ui.devicePageControls`）。
+/// 设备页入口与设备卡片字段的显隐偏好（`ui.devicePageControls`）。
 ///
 /// 全部为正向布尔：`true` 表示显示，出厂全部显示。未知键忽略，坏项按显示处理
 /// —— 与 [`Ui`] 的「手工改错一个字段不该让界面变脸」同一口径。
@@ -465,6 +465,16 @@ pub struct DevicePageControls {
     pub controller: bool,
     #[serde(default = "default_true")]
     pub delete: bool,
+    #[serde(default = "default_true")]
+    pub drag_handle: bool,
+    #[serde(default = "default_true")]
+    pub device_identifier: bool,
+    #[serde(default = "default_true")]
+    pub connection_kind: bool,
+    #[serde(default = "default_true")]
+    pub device_status: bool,
+    #[serde(default = "default_true")]
+    pub last_connected: bool,
 }
 
 fn default_true() -> bool {
@@ -482,6 +492,11 @@ impl Default for DevicePageControls {
             params: true,
             controller: true,
             delete: true,
+            drag_handle: true,
+            device_identifier: true,
+            connection_kind: true,
+            device_status: true,
+            last_connected: true,
         }
     }
 }
@@ -658,7 +673,7 @@ pub struct Ui {
     /// 界面分别称「详细模式」/「简洁模式」。
     #[serde(default = "default_device_list_density")]
     pub device_list_density: String,
-    /// 设备页入口显隐；缺字段、坏项或整段非法一律按显示处理。
+    /// 设备页入口与设备卡片字段显隐；缺字段、坏项或整段非法一律按显示处理。
     #[serde(default, deserialize_with = "deserialize_device_page_controls")]
     pub device_page_controls: DevicePageControls,
     /// 界面字体族名；`None` 表示系统默认。
@@ -714,6 +729,11 @@ where
         out.params = read("params");
         out.controller = read("controller");
         out.delete = read("delete");
+        out.drag_handle = read("dragHandle");
+        out.device_identifier = read("deviceIdentifier");
+        out.connection_kind = read("connectionKind");
+        out.device_status = read("deviceStatus");
+        out.last_connected = read("lastConnected");
     }
     Ok(out)
 }
@@ -2022,6 +2042,12 @@ mod tests {
         assert!(ui.device_page_controls.display_mode);
         assert!(ui.device_page_controls.app_list);
         assert!(ui.device_page_controls.params);
+        assert!(ui.device_page_controls.controller);
+        assert!(ui.device_page_controls.drag_handle);
+        assert!(ui.device_page_controls.device_identifier);
+        assert!(ui.device_page_controls.connection_kind);
+        assert!(ui.device_page_controls.device_status);
+        assert!(ui.device_page_controls.last_connected);
 
         // 整段非对象：全显示。
         let ui: Ui = serde_json::from_str(r#"{"devicePageControls":"hidden"}"#).unwrap();
@@ -2051,6 +2077,63 @@ mod tests {
         assert_eq!(json["params"].as_bool(), Some(false));
         assert!(json.get("appList").is_some());
         assert!(json.get("app_list").is_none());
+        let back: DevicePageControls = serde_json::from_value(json).unwrap();
+        assert_eq!(back, controls);
+    }
+
+    #[test]
+    fn ui_device_page_controls_card_fields_are_additive_and_tolerant() {
+        // 老配置只有旧的八个入口键：新增五个字段键按显示补齐。
+        let legacy: Ui = serde_json::from_str(
+            r#"{"devicePageControls":{"connectAll":false,"sort":false,"delete":true}}"#,
+        )
+        .unwrap();
+        assert!(!legacy.device_page_controls.connect_all);
+        assert!(!legacy.device_page_controls.sort);
+        assert!(legacy.device_page_controls.delete);
+        assert!(legacy.device_page_controls.drag_handle);
+        assert!(legacy.device_page_controls.device_identifier);
+        assert!(legacy.device_page_controls.connection_kind);
+        assert!(legacy.device_page_controls.device_status);
+        assert!(legacy.device_page_controls.last_connected);
+
+        // 新键部分为 false：只影响对应字段，其余新键仍为显示。
+        let ui: Ui = serde_json::from_str(
+            r#"{"devicePageControls":{"dragHandle":false,"deviceIdentifier":false,"connectionKind":false,"deviceStatus":false,"lastConnected":false}}"#,
+        )
+        .unwrap();
+        assert!(!ui.device_page_controls.drag_handle);
+        assert!(!ui.device_page_controls.device_identifier);
+        assert!(!ui.device_page_controls.connection_kind);
+        assert!(!ui.device_page_controls.device_status);
+        assert!(!ui.device_page_controls.last_connected);
+        assert!(ui.device_page_controls.connect_all);
+        assert!(ui.device_page_controls.delete);
+
+        let partial: Ui = serde_json::from_str(
+            r#"{"devicePageControls":{"dragHandle":false,"deviceIdentifier":"no","connectionKind":null,"deviceStatus":0,"lastConnected":false}}"#,
+        )
+        .unwrap();
+        assert!(!partial.device_page_controls.drag_handle);
+        assert!(!partial.device_page_controls.last_connected);
+        assert!(partial.device_page_controls.device_identifier);
+        assert!(partial.device_page_controls.connection_kind);
+        assert!(partial.device_page_controls.device_status);
+
+        // 整段非对象仍按全显示。
+        let bad: Ui = serde_json::from_str(r#"{"devicePageControls":["dragHandle"]}"#).unwrap();
+        assert_eq!(bad.device_page_controls, DevicePageControls::default());
+
+        // 新键序列化为 camelCase，并可保存往返。
+        let mut controls = DevicePageControls::default();
+        controls.drag_handle = false;
+        controls.device_identifier = false;
+        controls.last_connected = false;
+        let json = serde_json::to_value(controls).unwrap();
+        assert_eq!(json["dragHandle"].as_bool(), Some(false));
+        assert_eq!(json["deviceIdentifier"].as_bool(), Some(false));
+        assert_eq!(json["lastConnected"].as_bool(), Some(false));
+        assert!(json.get("drag_handle").is_none());
         let back: DevicePageControls = serde_json::from_value(json).unwrap();
         assert_eq!(back, controls);
     }

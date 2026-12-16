@@ -1,6 +1,6 @@
 <script lang="ts">
   // 设备页显示设置（spec `device-management`「设备页显示设置入口与弹窗」等）：
-  // 两组入口原型只切换显隐，不触发连接 / 排序 / 打开参数 / 删除；齿轮入口常显，是恢复路径。
+  // 三组入口与设备卡片字段原型只切换显隐，不触发连接 / 排序 / 打开参数 / 删除；齿轮入口常显，是恢复路径。
   import { createEventDispatcher, onMount, type ComponentType } from 'svelte';
   import DialogShell from './DialogShell.svelte';
   import {
@@ -18,14 +18,19 @@
   import type { DevicePageControlId } from '../lib/types';
   import {
     ArrowUpDown,
+    CircleDot,
+    Clock,
     Eye,
     EyeOff,
+    GripVertical,
     LayoutGrid,
     Gamepad2,
     LayoutList,
     Settings,
     SlidersHorizontal,
+    Smartphone,
     StretchHorizontal,
+    Tag,
     Trash2,
     Zap,
     ZapOff,
@@ -58,6 +63,36 @@
         { id: 'params', labelKey: 'device.params', icon: SlidersHorizontal },
         { id: 'controller', labelKey: 'device.controller', icon: Gamepad2 },
         { id: 'delete', labelKey: 'device.delete', icon: Trash2 },
+      ],
+    },
+    {
+      titleKey: 'device.displaySettings.fieldsGroup',
+      items: [
+        {
+          id: 'dragHandle',
+          labelKey: 'device.displaySettings.dragHandle',
+          icon: GripVertical,
+        },
+        {
+          id: 'deviceIdentifier',
+          labelKey: 'device.displaySettings.deviceIdentifier',
+          icon: Smartphone,
+        },
+        {
+          id: 'connectionKind',
+          labelKey: 'device.displaySettings.connectionKind',
+          icon: Tag,
+        },
+        {
+          id: 'deviceStatus',
+          labelKey: 'device.displaySettings.deviceStatus',
+          icon: CircleDot,
+        },
+        {
+          id: 'lastConnected',
+          labelKey: 'device.displaySettings.lastConnected',
+          icon: Clock,
+        },
       ],
     },
   ];
