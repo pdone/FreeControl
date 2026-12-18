@@ -606,6 +606,8 @@ export const en: Record<MessageKey, string> = {
   "device.displaySettings.toolbarGroup": "Toolbar",
   "device.displaySettings.cardGroup": "Device card actions",
   "device.displaySettings.fieldsGroup": "Device card fields",
+  "device.displaySettings.bottomGroup": "Bottom command bar",
+  "device.displaySettings.commandPreview": "Command preview",
   "device.displaySettings.sort": "Sort",
   "device.displaySettings.displayMode": "Display mode",
   "device.displaySettings.dragHandle": "Drag handle",

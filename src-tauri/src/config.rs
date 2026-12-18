@@ -442,7 +442,7 @@ pub const DEVICE_DENSITY_COMPACT: &str = "compact";
 /// 出厂默认设备显示模式：详细模式（与引入该设置之前的呈现一致）。
 pub const DEFAULT_DEVICE_DENSITY: &str = DEVICE_DENSITY_DETAILED;
 
-/// 设备页入口与设备卡片字段的显隐偏好（`ui.devicePageControls`）。
+/// 设备页入口、设备卡片字段与底部命令条的显隐偏好（`ui.devicePageControls`）。
 ///
 /// 全部为正向布尔：`true` 表示显示，出厂全部显示。未知键忽略，坏项按显示处理
 /// —— 与 [`Ui`] 的「手工改错一个字段不该让界面变脸」同一口径。
@@ -475,6 +475,8 @@ pub struct DevicePageControls {
     pub device_status: bool,
     #[serde(default = "default_true")]
     pub last_connected: bool,
+    #[serde(default = "default_true")]
+    pub command_preview: bool,
 }
 
 fn default_true() -> bool {
@@ -497,6 +499,7 @@ impl Default for DevicePageControls {
             connection_kind: true,
             device_status: true,
             last_connected: true,
+            command_preview: true,
         }
     }
 }
@@ -649,7 +652,7 @@ impl ControllerPrefs {
 /// - `accent`：`#RRGGBB`（前端把自定义 RGB 归一化成这一形状后再存，大小写不敏感）；
 /// - `ui_scale`：`100` / `115` / `130` / `150`（整体缩放百分比；生效方式是前端的 WebView
 ///   缩放因子，后端不参与渲染，只存取与降级）；
-/// - `device_page_controls`：设备页七个入口的显隐（`true` = 显示），出厂全部显示；
+/// - `device_page_controls`：设备页入口、设备卡片字段与底部命令条的显隐（`true` = 显示），出厂全部显示；
 /// - `ui_font` / `code_font`：界面字体与代码字体的族名；`None` / 空值表示系统默认。
 ///
 /// 未知取值一律退化为出厂默认 —— 与保留策略同一条哲学：手工改错一个字段不该让界面
@@ -673,7 +676,7 @@ pub struct Ui {
     /// 界面分别称「详细模式」/「简洁模式」。
     #[serde(default = "default_device_list_density")]
     pub device_list_density: String,
-    /// 设备页入口与设备卡片字段显隐；缺字段、坏项或整段非法一律按显示处理。
+    /// 设备页入口、设备卡片字段与底部命令条显隐；缺字段、坏项或整段非法一律按显示处理。
     #[serde(default, deserialize_with = "deserialize_device_page_controls")]
     pub device_page_controls: DevicePageControls,
     /// 界面字体族名；`None` 表示系统默认。
@@ -734,6 +737,7 @@ where
         out.connection_kind = read("connectionKind");
         out.device_status = read("deviceStatus");
         out.last_connected = read("lastConnected");
+        out.command_preview = read("commandPreview");
     }
     Ok(out)
 }
@@ -2048,6 +2052,7 @@ mod tests {
         assert!(ui.device_page_controls.connection_kind);
         assert!(ui.device_page_controls.device_status);
         assert!(ui.device_page_controls.last_connected);
+        assert!(ui.device_page_controls.command_preview);
 
         // 整段非对象：全显示。
         let ui: Ui = serde_json::from_str(r#"{"devicePageControls":"hidden"}"#).unwrap();
@@ -2073,8 +2078,10 @@ mod tests {
         // 序列化键名为 camelCase，可往返。
         let mut controls = DevicePageControls::default();
         controls.params = false;
+        controls.command_preview = false;
         let json = serde_json::to_value(controls).unwrap();
         assert_eq!(json["params"].as_bool(), Some(false));
+        assert_eq!(json["commandPreview"].as_bool(), Some(false));
         assert!(json.get("appList").is_some());
         assert!(json.get("app_list").is_none());
         let back: DevicePageControls = serde_json::from_value(json).unwrap();
@@ -2096,6 +2103,7 @@ mod tests {
         assert!(legacy.device_page_controls.connection_kind);
         assert!(legacy.device_page_controls.device_status);
         assert!(legacy.device_page_controls.last_connected);
+        assert!(legacy.device_page_controls.command_preview);
 
         // 新键部分为 false：只影响对应字段，其余新键仍为显示。
         let ui: Ui = serde_json::from_str(
@@ -2129,13 +2137,41 @@ mod tests {
         controls.drag_handle = false;
         controls.device_identifier = false;
         controls.last_connected = false;
+        controls.command_preview = false;
         let json = serde_json::to_value(controls).unwrap();
         assert_eq!(json["dragHandle"].as_bool(), Some(false));
         assert_eq!(json["deviceIdentifier"].as_bool(), Some(false));
         assert_eq!(json["lastConnected"].as_bool(), Some(false));
+        assert_eq!(json["commandPreview"].as_bool(), Some(false));
         assert!(json.get("drag_handle").is_none());
         let back: DevicePageControls = serde_json::from_value(json).unwrap();
         assert_eq!(back, controls);
+    }
+
+    #[test]
+    fn ui_device_page_controls_command_preview_is_additive_and_tolerant() {
+        // 缺 commandPreview 键：按显示补齐。
+        let legacy: Ui = serde_json::from_str(
+            r#"{"devicePageControls":{"dragHandle":false,"lastConnected":false}}"#,
+        )
+        .unwrap();
+        assert!(!legacy.device_page_controls.drag_handle);
+        assert!(!legacy.device_page_controls.last_connected);
+        assert!(legacy.device_page_controls.command_preview);
+
+        // 显式 false：保留隐藏。
+        let hidden: Ui = serde_json::from_str(r#"{"devicePageControls":{"commandPreview":false}}"#)
+            .unwrap();
+        assert!(!hidden.device_page_controls.command_preview);
+        assert!(hidden.device_page_controls.params);
+
+        // 非布尔：按显示处理，不影响其它项。
+        let bad: Ui = serde_json::from_str(
+            r#"{"devicePageControls":{"commandPreview":"no","params":false}}"#,
+        )
+        .unwrap();
+        assert!(bad.device_page_controls.command_preview);
+        assert!(!bad.device_page_controls.params);
     }
 
     // ── 更新检查偏好（add-app-self-update tasks 8.5）────────────

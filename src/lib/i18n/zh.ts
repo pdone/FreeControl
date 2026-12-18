@@ -583,6 +583,8 @@ export const zh = {
   'device.displaySettings.toolbarGroup': '顶栏功能',
   'device.displaySettings.cardGroup': '设备栏功能',
   'device.displaySettings.fieldsGroup': '设备卡片字段',
+  'device.displaySettings.bottomGroup': '底部命令栏',
+  'device.displaySettings.commandPreview': '命令预览',
   'device.displaySettings.sort': '排序',
   'device.displaySettings.displayMode': '显示模式',
   'device.displaySettings.dragHandle': '拖动手柄',

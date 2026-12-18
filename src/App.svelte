@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { page, collapsed, aboutOpen, initApp, locked, windowDecorated, windowMaximized } from './lib/store';
+  import { page, collapsed, aboutOpen, initApp, locked, windowDecorated, windowMaximized, config } from './lib/store';
+  import { resolveDevicePageControls } from './lib/devicePageControls';
   import { startAutoUpdateChecks } from './lib/updateAuto';
   import Sidebar from './components/Sidebar.svelte';
   import Topbar from './components/Topbar.svelte';
@@ -28,9 +29,12 @@
   const paramPages = ['source', 'video', 'audio', 'control', 'record', 'window'];
 
   // 命令预览只在设备页与各参数页呈现：「运行环境」「设置」两页整条不呈现（含其复制入口），
-  // 内容区底部也不再为它留出留白（留白档位见 `app.css` 的 `.main` / `.main.no-bar`）。
+  // 显示设置也可隐藏整条命令条；不呈现时内容区底部也不再为它留出留白（留白档位见 `app.css` 的 `.main` / `.main.no-bar`）。
   // 判据写成"排除两页"而不是枚举呈现页：页键集合固定，排除式在将来新增参数页时不必同步。
-  $: hasBar = $page !== 'environment' && $page !== 'settings';
+  $: hasBar =
+    $page !== 'environment' &&
+    $page !== 'settings' &&
+    resolveDevicePageControls($config?.ui?.devicePageControls).commandPreview;
 
   onMount(() => {
     // 调度器只读配置、不阻塞外壳：等配置与运行环境都就绪后再启动，

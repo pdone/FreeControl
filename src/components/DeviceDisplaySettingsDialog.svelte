@@ -26,11 +26,12 @@
     LayoutGrid,
     Gamepad2,
     LayoutList,
-    Settings,
+    Settings2,
     SlidersHorizontal,
     Smartphone,
     StretchHorizontal,
     Tag,
+    Terminal,
     Trash2,
     Zap,
     ZapOff,
@@ -54,15 +55,6 @@
           labelKey: 'device.displaySettings.displayMode',
           icon: LayoutList,
         },
-      ],
-    },
-    {
-      titleKey: 'device.displaySettings.cardGroup',
-      items: [
-        { id: 'appList', labelKey: 'device.appList', icon: LayoutGrid },
-        { id: 'params', labelKey: 'device.params', icon: SlidersHorizontal },
-        { id: 'controller', labelKey: 'device.controller', icon: Gamepad2 },
-        { id: 'delete', labelKey: 'device.delete', icon: Trash2 },
       ],
     },
     {
@@ -95,6 +87,25 @@
         },
       ],
     },
+    {
+      titleKey: 'device.displaySettings.cardGroup',
+      items: [
+        { id: 'appList', labelKey: 'device.appList', icon: LayoutGrid },
+        { id: 'params', labelKey: 'device.params', icon: SlidersHorizontal },
+        { id: 'controller', labelKey: 'device.controller', icon: Gamepad2 },
+        { id: 'delete', labelKey: 'device.delete', icon: Trash2 },
+      ],
+    },
+    {
+      titleKey: 'device.displaySettings.bottomGroup',
+      items: [
+        {
+          id: 'commandPreview',
+          labelKey: 'device.displaySettings.commandPreview',
+          icon: Terminal,
+        },
+      ],
+    },
   ];
 
   const dispatch = createEventDispatcher<{ close: void }>();
@@ -114,15 +125,6 @@
       e.preventDefault();
       close();
     }
-  }
-
-  function chipLabel(item: GroupItem): string {
-    return $t(
-      controls[item.id]
-        ? 'device.displaySettings.chipShown'
-        : 'device.displaySettings.chipHidden',
-      { name: $t(item.labelKey) },
-    );
   }
 
   function toggle(id: DevicePageControlId): void {
@@ -157,7 +159,7 @@
   on:close={close}
 >
   <svelte:fragment slot="title">
-    <Settings />
+    <Settings2 />
     <span class="dp-title-text" id="dsTitle">{$t('device.displaySettings.title')}</span>
   </svelte:fragment>
 
@@ -172,7 +174,12 @@
                 class="ds-chip"
                 class:off={!controls[item.id]}
                 aria-pressed={controls[item.id]}
-                aria-label={chipLabel(item)}
+                aria-label={$t(
+                  controls[item.id]
+                    ? 'device.displaySettings.chipShown'
+                    : 'device.displaySettings.chipHidden',
+                  { name: $t(item.labelKey) },
+                )}
                 on:click={() => toggle(item.id)}
               >
                 <span class="ds-chip-main">

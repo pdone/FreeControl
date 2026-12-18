@@ -41,6 +41,7 @@ const SUPPLEMENT = [
   'zap-off',
   'pin', // 应用列表固定入口：fixed ? 'pin-off' : 'pin'
   'pin-off',
+  'eye-off', // 显示设置芯片：shown ? 'eye' : 'eye-off'
 ];
 
 const KEBAB = /^[a-z0-9][a-z0-9-]*$/;

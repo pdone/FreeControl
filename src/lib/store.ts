@@ -287,7 +287,7 @@ export function setDevicePageControlVisible(
   scheduleSave();
 }
 
-/** 「全部显示」：只把七个显隐键恢复为 `true`；全显时无操作。 */
+/** 「全部显示」：把全部显隐键恢复为 `true`；全显时无操作。 */
 export function showAllDevicePageControls(): void {
   const current = resolveDevicePageControls(uiOf(get(config)).devicePageControls);
   if (allDevicePageControlsVisible(current)) return;
@@ -305,7 +305,7 @@ export function showAllDevicePageControls(): void {
   scheduleSave();
 }
 
-/** 「全部隐藏」：只把七个显隐键设为 `false`；全隐时无操作；齿轮与添加设备不受影响。 */
+/** 「全部隐藏」：把全部显隐键设为 `false`；全隐时无操作；显示设置入口与添加设备不受影响。 */
 export function hideAllDevicePageControls(): void {
   const current = resolveDevicePageControls(uiOf(get(config)).devicePageControls);
   if (allDevicePageControlsHidden(current)) return;

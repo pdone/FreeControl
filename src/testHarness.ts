@@ -109,6 +109,7 @@ let config: AppConfig = {
       connectionKind: true,
       deviceStatus: true,
       lastConnected: true,
+      commandPreview: true,
     },
     uiFont: null,
     codeFont: null,
