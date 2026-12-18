@@ -4,12 +4,9 @@
   // （45 CSS px × 2.5 = 112.5 ≤ 128）；该尺寸由生成流程原生产出，不是放大低位图凑的。
   // 注意：此处为 Vite 构建期导入（产物哈希化到 dist），源码仍只有一份，并非手工副本。
   import logoMark from '../../assets/icons/desktop/128x128.png';
-  import { openAboutDialog } from '../lib/store';
+  import { appVersion, openAboutDialog } from '../lib/store';
 
-  // 品牌行只展示图形标记与产品名 —— 版本信息统一在「关于」弹窗展示（spec「品牌标识」）。
-  // 这里原有一条 `$: sub = 'scrcpy ' + $compat.bestFit`：模板里从来没有承载它的元素（纯死代码），
-  // 留着会让人以为品牌行还有版本号，故随该要求一并对齐删除（连带不再需要 compat）。
-
+  // 产品名称下方展示版本徽标（与应用「关于」弹窗同源，版本未就绪时不渲染）与调试态 dev 标识。
   // 品牌行同时是「关于」弹窗的入口之一（另一个是侧边栏末位的「关于」入口，见 spec `about-page`
   // 「弹窗的打开入口」）：整行可点、键盘可达，收起态只剩图形标记时同样可点。
   // 该交互不改品牌行的呈现与几何 —— 除 CSS 里的指针与一处悬停反馈外不动其它。
@@ -31,7 +28,7 @@
     el.style.display = 'none';
   }
 
-  const isDev = import.meta.env.DEV;
+  const isDev = import.meta.env.DEV || __APP_DEBUG__;
 </script>
 
 <div
@@ -46,8 +43,15 @@
   </div>
   <div class="brand-text">
     <div class="name" style="font-size: 16px;">FreeControl</div>
-    {#if isDev}
-      <span class="debug-badge">Debug</span>
+    {#if $appVersion || isDev}
+      <div class="brand-badges">
+        {#if $appVersion}
+          <span class="ver-badge">v{$appVersion}</span>
+        {/if}
+        {#if isDev}
+          <span class="debug-badge">dev</span>
+        {/if}
+      </div>
     {/if}
   </div>
 </div>

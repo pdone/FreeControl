@@ -333,28 +333,41 @@ textarea,
   font-weight: 600;
   letter-spacing: 0.3px;
 }
-/* 开发模式标识（仅 Vite dev / tauri dev 构建时由 Brand.svelte 渲染）：
-   产品名下方的小标签，颜色只取强调色派生，不新增色相；收起态随 .brand-text 一并隐藏。 */
+/* 品牌徽标（产品名下方）：版本徽标在版本就绪后常驻，dev 标识只在开发服务器或 debug 构建时
+   由 Brand.svelte 渲染；两者同档尺寸，版本徽标取中性色、dev 取强调色派生，不新增色相；
+   收起态随 .brand-text 一并隐藏。 */
+.brand .brand-badges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+.brand .ver-badge,
 .brand .debug-badge {
   display: inline-flex;
   align-items: center;
-  margin-top: 2px;
   padding: 1px 6px;
-  border: 1px solid var(--accent-line);
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
   font-size: 10px;
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: 0.3px;
 }
+.brand .ver-badge {
+  border: 1px solid var(--border-strong);
+  background: var(--panel);
+  color: var(--text-dim);
+}
+.brand .debug-badge {
+  border: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
 /* 品牌行是「关于」弹窗的入口之一（spec「品牌标识」）：整行可点，故给指针与一处悬停反馈
    —— 只改产品名的颜色，不动这一行的几何与两态过渡。
    这两条原型（第 94–95 行）一直有、产品侧此前缺失，于是鼠标压在产品名上显示的是 I 形光标
    （cursor:auto 落在文本上），与「整行可点」自相矛盾。属产品追上既有 spec，不是新增交互。
-   `.brand .sub { font-size: 11px; color: var(--text-faint); }` 规则已删：模板只渲染产品名
-   （版本信息统一在「关于」弹窗展示），该规则已无对应元素，留着会误导成"品牌行还有版本号"。 */
+   `.brand .sub` 规则已删：模板没有承载它的元素，品牌行的版本信息改由 `.ver-badge` 承载。 */
 .brand.clickable {
   cursor: pointer;
 }

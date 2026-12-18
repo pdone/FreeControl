@@ -5,6 +5,12 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 export default defineConfig({
   plugins: [svelte()],
   clearScreen: false,
+  // 构建期调试标记：Tauri CLI 在 `tauri dev` / `tauri build --debug` 时为前后端命令设置
+  // TAURI_ENV_DEBUG=true（发布构建不设）。`tauri build --debug` 走生产模式 Vite 构建，
+  // import.meta.env.DEV 为 false，故由这里把构建档位带进界面（品牌行 dev 标识用）。
+  define: {
+    __APP_DEBUG__: JSON.stringify(process.env.TAURI_ENV_DEBUG === 'true'),
+  },
   server: {
     port: 1420,
     strictPort: true,
