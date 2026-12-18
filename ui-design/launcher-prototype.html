@@ -220,13 +220,47 @@
   .brand .name { font-weight: 600; letter-spacing: .3px; }
   /* 侧栏出纵向滚动条后，导航区会从设计宽 44 被压到 34；按设计宽兜底（滚动条改占右侧内边距）。
      MUST NOT 改成 width：收起过渡中它会瞬时生效，高亮块在点击瞬间先跳一下。 */
-  .nav { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; min-width: calc(var(--rail-w) - 2 * var(--rail-pad)); }
+  /* 收起按钮贴在侧栏底部：.nav 吃掉剩余高度（flex-grow）把按钮顶到底；内容超高时仍由侧栏自身滚动承载 */
+  .nav { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; flex: 1 0 auto; min-width: calc(var(--rail-w) - 2 * var(--rail-pad)); }
   .nav-item { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 var(--item-pad); border-radius: var(--radius-sm); color: var(--text-dim); cursor: pointer; user-select: none; transition: background .16s, color .16s, gap .18s ease; font-size: 14.5px; }
   .nav-item:hover { background: var(--panel); color: var(--text); }
   .nav-item.active { background: var(--accent-soft); color: var(--accent-text); }
   .nav-item.active svg { stroke: var(--accent-hover); }
   .nav-item svg { width: var(--icon); height: var(--icon); stroke: var(--text-faint); stroke-width: 1.7; fill: none; flex: none; transition: width .18s ease, height .18s ease; }
   .nav-sep { height: 1px; background: var(--border); margin: 10px 8px; }
+
+  /* ---------- 全局参数二级菜单 ----------
+     展开态：分组头 44px 与一级入口同规格；子项比一级略小一档（40px 行高、18px 图标、14px 文字），
+     保持缩进且不随展开/收起压缩（flex: none）：高度过渡由外层 grid 行高裁剪 + 内容轻滑入淡出完成。
+     整栏自然高约 710px，720 最小窗口高度仍可完整容纳。 */
+  .nav-group { display: flex; flex-direction: column; gap: 2px; }
+  /* 展开/收起指示：单箭头 chevron-down；收起态旋转 -90° 朝右 */
+  .nav-item .nav-caret { width: 16px; height: 16px; margin-left: auto; stroke: var(--text-faint); transition: transform .18s ease; }
+  .nav-group:not(.open) .nav-caret { transform: rotate(-90deg); }
+  .nav-sub-wrap { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .24s ease; }
+  .nav-group:not(.open) .nav-sub-wrap { grid-template-rows: 0fr; }
+  .nav-sub { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; opacity: 1; transform: translateY(0); transition: opacity .2s ease, transform .24s ease; }
+  .nav-group:not(.open) .nav-sub { opacity: 0; transform: translateY(-6px); }
+  .nav-sub .nav-item { flex: none; height: 40px; padding-left: calc(var(--item-pad) + 14px); gap: 10px; font-size: 14px; }
+  .nav-sub .nav-item svg { width: 18px; height: 18px; }
+  /* 当前页在组内而分组收起（或侧栏收起）时，父项给一处轻提示，避免不知道当前页在哪 */
+  .nav-group:not(.open).has-active > .nav-group-head,
+  .app.collapsed .nav-group.has-active > .nav-group-head { color: var(--accent-text); }
+  .nav-group:not(.open).has-active > .nav-group-head svg,
+  .app.collapsed .nav-group.has-active > .nav-group-head svg { stroke: var(--accent-hover); }
+
+  /* 侧栏收起态：全局参数组只留组头图标，悬停/点击在其右侧弹出式子菜单。
+     弹出层挂在 .app 下、position: fixed（不受 .sidebar overflow 裁剪）；层叠高于内容、低于模态遮罩(.overlay 50)。 */
+  .app.collapsed .sidebar .nav-sub-wrap { grid-template-rows: 0fr; }
+  .app.collapsed .sidebar .nav-caret { display: none; }
+  .nav-flyout { position: fixed; z-index: 45; min-width: 168px; padding: 6px; display: flex; flex-direction: column; gap: 2px;
+                background: var(--bg-elev); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow);
+                opacity: 0; visibility: hidden; transform: translateX(-4px);
+                transition: opacity .12s ease, transform .12s ease, visibility 0s linear .12s; }
+  .nav-flyout.open { opacity: 1; visibility: visible; transform: none; transition: opacity .12s ease, transform .12s ease, visibility 0s; }
+  .nav-flyout-title { padding: 4px 10px 3px; font-size: 11px; font-weight: 600; letter-spacing: .3px; color: var(--text-faint); user-select: none; }
+  .nav-flyout .nav-item { height: 36px; padding: 0 10px; gap: 9px; font-size: 14px; }
+  .nav-flyout .nav-item svg { width: 18px; height: 18px; }
 
   /* 导航/品牌文字：用 max-width + opacity 过渡，与侧栏宽度动画同速，避免挤压闪烁 */
   .nav-text, .brand-text { white-space: nowrap; overflow: hidden; min-width: 0; max-width: 200px; opacity: 1; transition: max-width .18s ease, opacity .15s ease; }
@@ -1055,20 +1089,25 @@
     .overlay.ds-overlay.show,
     .overlay.ds-overlay.show .display-settings-modal { animation-duration: .01ms; }
   }
-  .modal.display-settings-modal { display: flex; flex-direction: column; width: min(560px, calc(100vw - 48px)); max-height: calc(100vh - 48px); text-align: left; overflow: hidden; }
+  .modal.display-settings-modal { display: flex; flex-direction: column; width: min(560px, calc(100vw - 48px)); max-height: min(680px, calc(100vh - 64px)); padding: 0; text-align: left; overflow: hidden; }
   .ds-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+  .ds-head .dp-title { font-size: 14px; font-weight: 650; }
+  .ds-head .dp-title > svg { stroke: var(--accent-hover); }
+  .ds-head .dp-icon-btn { width: 30px; height: 30px; padding: 0; border-radius: 8px; }
+  .ds-head .dp-icon-btn:hover { background: var(--accent-soft); color: var(--text); }
   .ds-body { display: flex; flex-direction: column; gap: 16px; flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px; }
-  .ds-group-title { margin: 0 0 8px; font-size: 12.5px; font-weight: 600; color: var(--text-dim); }
+  .ds-group-title { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--text-dim); }
   .ds-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .ds-chip { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border: 1.5px solid var(--border-strong); border-radius: 8px; background: var(--panel-2); color: var(--text); cursor: pointer; font: inherit; font-size: 12.5px; transition: border-color .12s, opacity .12s; }
+  .ds-chip { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; width: auto; min-width: 0; max-width: 100%; height: auto; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); color: var(--text); cursor: pointer; font: inherit; font-size: 12.5px; transition: border-color .12s, opacity .12s; }
   .ds-chip:hover { border-color: var(--accent); }
   .ds-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .ds-chip.off { border-style: dashed; border-color: var(--border); color: var(--text-faint); }
   .ds-chip.off .ds-chip-main { opacity: .55; }
-  .ds-chip-main { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .ds-chip-main { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; min-width: 0; }
+  .ds-chip-main > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ds-chip-main svg { width: 15px; height: 15px; }
   .ds-density-icons { display: inline-flex; align-items: center; gap: 2px; padding-right: 5px; margin-right: 1px; border-right: 1px solid var(--border); }
-  .ds-eye { width: 14px; height: 14px; color: var(--accent-text); }
+  .ds-eye { flex: none; width: 14px; height: 14px; color: var(--accent-text); }
   .ds-chip.off .ds-eye { color: var(--text-faint); }
   .ds-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px 14px; border-top: 1px solid var(--border); }
   .ds-hint { flex: 1 1 auto; margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--text-faint); }
@@ -1278,13 +1317,27 @@
     </div>
     <nav class="nav" id="nav">
       <div class="nav-item active" data-sec="devices"><i data-lucide="tablet-smartphone"></i><span class="nav-text">设备</span></div>
-      <div class="nav-item" data-sec="source"><i data-lucide="monitor"></i><span class="nav-text">显示源</span></div>
-      <div class="nav-item" data-sec="video"><i data-lucide="video"></i><span class="nav-text">视频</span></div>
-      <div class="nav-item" data-sec="audio"><i data-lucide="volume-2"></i><span class="nav-text">音频</span></div>
-      <div class="nav-item" data-sec="control"><i data-lucide="gamepad-2"></i><span class="nav-text">控制</span></div>
-      <div class="nav-item" data-sec="record"><i data-lucide="disc"></i><span class="nav-text">录制</span></div>
-      <div class="nav-item" data-sec="window"><i data-lucide="app-window"></i><span class="nav-text">窗口</span></div>
-      <div class="nav-item" data-sec="advanced"><i data-lucide="circle-ellipsis"></i><span class="nav-text">更多</span></div>
+      <!-- 全局参数二级菜单：7 个参数页入口归入可折叠分组，默认展开，展开状态记在 localStorage
+           （缺省/读取失败按展开）。组头不是页面入口，只切换分组展开；当前页在组内而分组收起时，
+           组头以强调色提示所在位置。 -->
+      <div class="nav-group open" id="navGroup">
+        <div class="nav-item nav-group-head" id="navGroupHead" role="button" tabindex="0" aria-expanded="true" aria-controls="navGroupSub">
+          <i data-lucide="monitor-cog"></i>
+          <span class="nav-text">全局参数</span>
+          <i data-lucide="chevron-down" class="nav-caret"></i>
+        </div>
+        <div class="nav-sub-wrap">
+          <div class="nav-sub" id="navGroupSub">
+            <div class="nav-item" data-sec="source"><i data-lucide="monitor"></i><span class="nav-text">显示源</span></div>
+            <div class="nav-item" data-sec="video"><i data-lucide="video"></i><span class="nav-text">视频</span></div>
+            <div class="nav-item" data-sec="audio"><i data-lucide="volume-2"></i><span class="nav-text">音频</span></div>
+            <div class="nav-item" data-sec="control"><i data-lucide="gamepad-2"></i><span class="nav-text">控制</span></div>
+            <div class="nav-item" data-sec="record"><i data-lucide="disc"></i><span class="nav-text">录制</span></div>
+            <div class="nav-item" data-sec="window"><i data-lucide="app-window"></i><span class="nav-text">窗口</span></div>
+            <div class="nav-item" data-sec="advanced"><i data-lucide="circle-ellipsis"></i><span class="nav-text">更多</span></div>
+          </div>
+        </div>
+      </div>
       <div class="nav-sep"></div>
       <div class="nav-item" data-sec="environment"><i data-lucide="container"></i><span class="nav-text">运行环境</span></div>
       <!-- 「设置」是应用自身偏好与日志的页面，排在末位功能入口；图标 settings 由原「运行环境」让出，
@@ -1298,6 +1351,12 @@
     </nav>
     <button class="collapse-btn" id="collapseBtn"><i data-lucide="chevrons-left"></i><span class="nav-text">收起</span></button>
   </aside>
+
+  <!-- 侧栏收起态：全局参数弹出式子菜单（仅收起态出现；行由脚本从内联子项克隆，标签与图标不另抄一份） -->
+  <div class="nav-flyout" id="navFlyout">
+    <div class="nav-flyout-title">全局参数</div>
+    <div class="nav-flyout-items" id="navFlyoutItems"></div>
+  </div>
 
   <!-- Main -->
   <main class="main">
@@ -2640,6 +2699,7 @@
     "minimize-2": ["svg",{},[["polyline",{"points":"4 14 10 14 10 20"}],["polyline",{"points":"20 10 14 10 14 4"}],["line",{"x1":"14","x2":"21","y1":"10","y2":"3"}],["line",{"x1":"3","x2":"10","y1":"21","y2":"14"}]]],
     "minus": ["svg",{},[["path",{"d":"M5 12h14"}]]],
     "monitor": ["svg",{},[["rect",{"width":"20","height":"14","x":"2","y":"3","rx":"2"}],["line",{"x1":"8","x2":"16","y1":"21","y2":"21"}],["line",{"x1":"12","x2":"12","y1":"17","y2":"21"}]]],
+    "monitor-cog": ["svg",{},[["path",{"d":"M12 17v4"}],["path",{"d":"m15.2 4.9-.9-.4"}],["path",{"d":"m15.2 7.1-.9.4"}],["path",{"d":"m16.9 3.2-.4-.9"}],["path",{"d":"m16.9 8.8-.4.9"}],["path",{"d":"m19.5 2.3-.4.9"}],["path",{"d":"m19.5 9.7-.4-.9"}],["path",{"d":"m21.7 4.5-.9.4"}],["path",{"d":"m21.7 7.5-.9-.4"}],["path",{"d":"M22 13v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7"}],["path",{"d":"M8 21h8"}],["circle",{"cx":"18","cy":"6","r":"3"}]]],
     "pencil": ["svg",{},[["path",{"d":"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"}],["path",{"d":"m15 5 4 4"}]]],
     "pin": ["svg",{},[["path",{"d":"M12 17v5"}],["path",{"d":"M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"}]]],
     "pin-off": ["svg",{},[["path",{"d":"M12 17v5"}],["path",{"d":"M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89"}],["path",{"d":"m2 2 20 20"}],["path",{"d":"M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11"}]]],
@@ -2767,6 +2827,7 @@
   "录制": "Recording",
   "窗口": "Window",
   "更多": "More",
+  "全局参数": "Global Params",
   "运行环境": "Environment",
   "设置": "Settings",
   "关于": "About",
@@ -5880,12 +5941,14 @@
   const titles={devices:'设备',source:'显示源',video:'视频',audio:'音频',control:'控制',record:'录制',window:'窗口',advanced:'更多',environment:'运行环境',settings:'设置'};
   // 页面跳转：导航点击与顶栏两个状态指示共用同一份判定（不新增过渡 / 滚动逻辑）
   function gotoSection(sec){
-    const item=document.querySelector(`.nav-item[data-sec="${sec}"]`); if(!item) return;
+    const items=document.querySelectorAll(`.nav-item[data-sec="${sec}"]`); if(!items.length) return;
     document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
     document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
-    item.classList.add('active');
+    items.forEach(n=>n.classList.add('active'));
     document.getElementById('sec-'+sec).classList.add('active');
     document.getElementById('pageTitle').textContent=titles[sec];
+    // 当前页是否落在全局参数组内：组收起或侧栏收起时，组头据此给轻提示
+    document.getElementById('navGroup').classList.toggle('has-active', !!document.querySelector(`#navGroupSub .nav-item[data-sec="${sec}"]`));
     // 命令预览只在设备页与各参数页呈现：运行环境 / 设置两页整条不呈现，底部留白也随之收掉。
     const noBar = sec==='environment' || sec==='settings';
     document.querySelector('.main').classList.toggle('no-bar', noBar);
@@ -5901,6 +5964,8 @@
   }
   document.getElementById('nav').addEventListener('click', e=>{
     const item=e.target.closest('.nav-item'); if(!item) return;
+    // 组头不是页面入口：展开态切换分组展开/收起，收起态开关弹出式子菜单
+    if (item.classList.contains('nav-group-head')){ toggleGroupHead(); return; }
     // 「关于」不是页面：只开弹窗，**不切页、不动选中态与标题**（见 spec「统一导航入口」）。
     if (item.dataset.dialog==='about'){ openAbout(); return; }
     gotoSection(item.dataset.sec);
@@ -6985,13 +7050,130 @@
     renderDeviceList(); renderPreview(); updatePills();
     showPageToast('info', n ? `已结束 ${n} 个会话` : '当前没有正在运行的会话');
   });
+  /* ===================== 全局参数二级菜单 =====================
+     展开态：点组头切换内联子项展开/收起，状态写入 localStorage（默认展开）。
+     侧栏收起态：只留组头图标，悬停/聚焦/点击在其右侧弹出式子菜单（position: fixed，不受侧栏裁剪）；
+     移入弹出层保持打开，移出延时关闭；点击子项切页并关闭。 */
+  const NAV_GLOBAL_EXPANDED_KEY = 'freecontrol-ui-nav-global-expanded';
+  const appEl = document.getElementById('app');
+  const navGroup = document.getElementById('navGroup');
+  const navGroupHead = document.getElementById('navGroupHead');
+  const navFlyout = document.getElementById('navFlyout');
+  // 弹出层行由内联子项克隆而来：标签与图标只此一份，不另抄一份表
+  const navFlyoutItems = document.getElementById('navFlyoutItems');
+  navGroup.querySelectorAll('#navGroupSub .nav-item').forEach(src=>{
+    const clone = src.cloneNode(true);
+    clone.removeAttribute('data-tip');
+    clone.removeAttribute('data-tip-place');
+    navFlyoutItems.appendChild(clone);
+  });
+  function readGroupOpen(){
+    try { return localStorage.getItem(NAV_GLOBAL_EXPANDED_KEY) !== '0'; } catch(e){ return true; }
+  }
+  function writeGroupOpen(open){
+    try { localStorage.setItem(NAV_GLOBAL_EXPANDED_KEY, open ? '1' : '0'); } catch(e){}
+  }
+  function syncHeadAria(){
+    const open = appEl.classList.contains('collapsed')
+      ? navFlyout.classList.contains('open')
+      : navGroup.classList.contains('open');
+    navGroupHead.setAttribute('aria-expanded', String(open));
+  }
+  function setGroupOpen(open, persist){
+    navGroup.classList.toggle('open', open);
+    if (persist) writeGroupOpen(open);
+    syncHeadAria();
+  }
+  setGroupOpen(readGroupOpen(), false);
+
+  /* 侧栏展开/收起状态同样记在 localStorage（默认展开），跨刷新 / 重启保留 */
+  const SIDEBAR_COLLAPSED_KEY = 'freecontrol-ui-sidebar-collapsed';
+  function readSidebarCollapsed(){
+    try { return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1'; } catch(e){ return false; }
+  }
+  function writeSidebarCollapsed(collapsed){
+    try { localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0'); } catch(e){}
+  }
+
+  let flyoutPinned = false;
+  let flyoutCloseTimer = 0;
+  function positionFlyout(){
+    const sbRect = document.querySelector('.sidebar').getBoundingClientRect();
+    const headRect = navGroupHead.getBoundingClientRect();
+    navFlyout.style.left = (sbRect.right + 6) + 'px';
+    navFlyout.style.top = headRect.top + 'px';
+  }
+  function openFlyout(){
+    if (!appEl.classList.contains('collapsed')) return;
+    positionFlyout();
+    navFlyout.classList.add('open');
+    syncHeadAria();
+  }
+  function closeFlyout(){
+    flyoutPinned = false;
+    if (flyoutCloseTimer){ clearTimeout(flyoutCloseTimer); flyoutCloseTimer = 0; }
+    navFlyout.classList.remove('open');
+    syncHeadAria();
+  }
+  function scheduleFlyoutClose(){
+    if (flyoutPinned) return;
+    if (flyoutCloseTimer) clearTimeout(flyoutCloseTimer);
+    flyoutCloseTimer = setTimeout(()=>{ flyoutCloseTimer = 0; closeFlyout(); }, 160);
+  }
+  function toggleGroupHead(){
+    if (!appEl.classList.contains('collapsed')){
+      setGroupOpen(!navGroup.classList.contains('open'), true);
+      return;
+    }
+    if (!navFlyout.classList.contains('open')){
+      flyoutPinned = true;
+      openFlyout();
+    } else if (flyoutPinned){
+      closeFlyout();
+    } else {
+      // 悬停已打开时首次点击先钉住，避免「刚看到就关掉」
+      flyoutPinned = true;
+      if (flyoutCloseTimer){ clearTimeout(flyoutCloseTimer); flyoutCloseTimer = 0; }
+    }
+  }
+  navGroupHead.addEventListener('mouseenter', ()=>{
+    if (!appEl.classList.contains('collapsed')) return;
+    if (flyoutCloseTimer){ clearTimeout(flyoutCloseTimer); flyoutCloseTimer = 0; }
+    openFlyout();
+  });
+  navGroupHead.addEventListener('mouseleave', ()=>{
+    if (appEl.classList.contains('collapsed')) scheduleFlyoutClose();
+  });
+  navFlyout.addEventListener('mouseenter', ()=>{
+    if (flyoutCloseTimer){ clearTimeout(flyoutCloseTimer); flyoutCloseTimer = 0; }
+  });
+  navFlyout.addEventListener('mouseleave', scheduleFlyoutClose);
+  navFlyout.addEventListener('click', e=>{
+    const item = e.target.closest('.nav-item'); if (!item) return;
+    closeFlyout();
+    gotoSection(item.dataset.sec);
+  });
+  navGroupHead.addEventListener('keydown', e=>{
+    if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); toggleGroupHead(); }
+  });
+  document.addEventListener('click', e=>{
+    if (!navFlyout.classList.contains('open')) return;
+    if (navFlyout.contains(e.target) || navGroupHead.contains(e.target)) return;
+    closeFlyout();
+  });
+  document.addEventListener('keydown', e=>{
+    if (e.key === 'Escape' && navFlyout.classList.contains('open')) closeFlyout();
+  });
+  window.addEventListener('resize', ()=>{ if (navFlyout.classList.contains('open')) closeFlyout(); });
+
   /* 收起态下只剩图标，hover 时以**自绘提示**显示该入口的标题（规格「侧边栏收起与展开」/ config ㉓）。
      原型是静态 HTML：把 data-tip 写死在标签上会让展开态也弹提示 —— 与产品相反，
      故必须按当前状态派生。取值直接读该节点内的 .nav-text（不另抄一份标签表，
-     否则会与可见文字分叉）；展开态移除该属性（文字本已可见，再挂同名提示只是重复）。 */
+     否则会与可见文字分叉）；展开态移除该属性（文字本已可见，再挂同名提示只是重复）。
+     只挂一级入口（.nav > .nav-item）：全局参数组头在收起态由弹出式子菜单说明，子项已隐藏。 */
   function syncNavTitles(){
     const isCollapsed=document.getElementById('app').classList.contains('collapsed');
-    document.querySelectorAll('.nav-item').forEach(n=>{
+    document.querySelectorAll('.nav > .nav-item').forEach(n=>{
       const label=n.querySelector('.nav-text');
       if (isCollapsed && label){
         n.dataset.tip=label.textContent.trim();
@@ -7004,9 +7186,18 @@
     if (window.__tipRefresh) window.__tipRefresh();   // 悬停中的那条提示随之收起
   }
   document.getElementById('collapseBtn').addEventListener('click', ()=>{
-    document.getElementById('app').classList.toggle('collapsed');
+    const collapsed = !appEl.classList.contains('collapsed');
+    appEl.classList.toggle('collapsed', collapsed);
+    writeSidebarCollapsed(collapsed);
+    closeFlyout();
     syncNavTitles();
   });
+  // 首帧按记忆恢复侧栏收起态（放在 syncNavTitles 定义之后：恢复收起态时同步挂上收起态提示）
+  if (readSidebarCollapsed()){
+    appEl.classList.add('collapsed');
+    syncNavTitles();
+    syncHeadAria();
+  }
 
   /* 复制命令 */
   function copyText(txt){

@@ -416,6 +416,118 @@ textarea,
   margin: 10px 8px;
 }
 
+/* ---------- 全局参数二级分组 ----------
+   组头 44px 与一级入口同规格；子项比一级略小一档（40px 行高、18px 图标、14px 文字），
+   保持缩进且不随展开/收起压缩（flex: none）：高度过渡由外层 grid 行高裁剪 + 内容轻滑入淡出完成。
+   整栏自然高约 710px，1000×720 最小窗口高度仍可完整容纳。 */
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav-item .nav-caret {
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  stroke: var(--text-faint);
+  transition: transform 0.18s ease;
+}
+.nav-group:not(.open) .nav-caret {
+  transform: rotate(-90deg);
+}
+.nav-sub-wrap {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.24s ease;
+}
+.nav-group:not(.open) .nav-sub-wrap {
+  grid-template-rows: 0fr;
+}
+.nav-sub {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.2s ease, transform 0.24s ease;
+}
+.nav-group:not(.open) .nav-sub {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+.nav-sub .nav-item {
+  flex: none;
+  height: 40px;
+  padding-left: calc(var(--item-pad) + 14px);
+  gap: 10px;
+  font-size: 14px;
+}
+.nav-sub .nav-item svg {
+  width: 18px;
+  height: 18px;
+}
+/* 当前页在组内而分组收起（或侧栏收起）时，父项给一处轻提示 */
+.nav-group:not(.open).has-active > .nav-group-head,
+.app.collapsed .nav-group.has-active > .nav-group-head {
+  color: var(--accent-text);
+}
+.nav-group:not(.open).has-active > .nav-group-head svg,
+.app.collapsed .nav-group.has-active > .nav-group-head svg {
+  stroke: var(--accent-hover);
+}
+
+/* 侧栏收起态：全局参数组只留组头图标，悬停/点击在其右侧弹出式子菜单。
+   弹出层挂在 .sidebar 之外、position: fixed（不受侧栏 overflow 裁剪）；层叠高于内容、低于模态遮罩。 */
+.app.collapsed .sidebar .nav-sub-wrap {
+  grid-template-rows: 0fr;
+}
+.app.collapsed .sidebar .nav-caret {
+  display: none;
+}
+.nav-flyout {
+  position: fixed;
+  z-index: 45;
+  min-width: 168px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-4px);
+  transition: opacity 0.12s ease, transform 0.12s ease, visibility 0s linear 0.12s;
+}
+.nav-flyout.open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 0.12s ease, transform 0.12s ease, visibility 0s;
+}
+.nav-flyout-title {
+  padding: 4px 10px 3px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--text-faint);
+  user-select: none;
+}
+.nav-flyout .nav-item {
+  height: 36px;
+  padding: 0 10px;
+  gap: 9px;
+  font-size: 14px;
+}
+.nav-flyout .nav-item svg {
+  width: 18px;
+  height: 18px;
+}
+
 /* 导航/品牌文字：用 max-width + opacity 过渡，与侧栏宽度动画同速，避免挤压闪烁 */
 .nav-text,
 .brand-text {

@@ -13,6 +13,7 @@ import {
 } from './theme';
 import { applyFontStacks, writeFontCache } from './fonts';
 import { applyUiScale, DEFAULT_UI_SCALE, isUiScale } from './scale';
+import { readSidebarCollapsed } from './navPrefs';
 import {
   DEFAULT_APP_SORT_DIRECTIONS,
   readAppSortPreference,
@@ -1653,8 +1654,8 @@ export function clearSessionLog(sessionId: string): Promise<void> {
  * 「关于」不是页面，点它只开弹窗、不切页（见 app-shell 规格「统一导航入口」）。
  */
 export const page = writable<string>('devices');
-/** 侧边栏是否收起。 */
-export const collapsed = writable<boolean>(false);
+/** 侧边栏是否收起。初始值取本地界面状态记忆（不写入 config.json），首帧即为上次状态。 */
+export const collapsed = writable<boolean>(readSidebarCollapsed());
 
 // ── 自绘标题栏（app-shell 规格「自定义标题栏」）──
 

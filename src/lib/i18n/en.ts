@@ -66,6 +66,7 @@ export const en: Record<MessageKey, string> = {
   'settings.language.zh': '简体中文',
   'settings.language.en': 'English',
   'nav.devices': 'Devices',
+  'nav.globalParams': 'Global Params',
   'nav.source': 'Source',
   'nav.video': 'Video',
   'nav.audio': 'Audio',

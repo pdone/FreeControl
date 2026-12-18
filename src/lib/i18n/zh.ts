@@ -56,6 +56,7 @@ export const zh = {
   'settings.language.zh': '简体中文',
   'settings.language.en': 'English',
   'nav.devices': '设备',
+  'nav.globalParams': '全局参数',
   'nav.source': '显示源',
   'nav.video': '视频',
   'nav.audio': '音频',
