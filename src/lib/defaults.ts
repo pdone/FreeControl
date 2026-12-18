@@ -15,8 +15,8 @@ export const INPUT_MODE_DEFAULTS = {
 
 /**
  * 三项输入模式的出厂默认取值：在 scrcpy 默认之上把键盘改为 `uhid`。
- * `sdk` 只支持 ASCII，电脑侧中文输入法会截获组词（issue #155）；`uhid` 把电脑键盘模拟成设备上的
- * 物理键盘，支持全部字符与手机侧输入法，作为中文用户的可用默认。
+ * `sdk` 只支持 ASCII；`uhid` 把电脑键盘模拟成设备上的物理键盘，配合手机侧输入法可输入全部字符。
+ * 电脑侧中文输入法开启时按键仍会先被电脑输入法截获（`uhid` 同样收不到按键），需先切到英文。
  */
 export const FACTORY_INPUT_MODE_DEFAULTS = {
   ...INPUT_MODE_DEFAULTS,

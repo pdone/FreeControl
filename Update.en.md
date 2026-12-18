@@ -2,6 +2,26 @@
 
 <a href="Update.md">中文</a> | English
 
+## v2.10.0
+
+### New
+
+- Device page Display settings can now also hide individual device card fields: drag handle, device identifier, connection type, device status and last connected time.
+- The seven global parameter pages in the sidebar are now grouped into a collapsible Global Params section, and the expanded state of the section and the sidebar is remembered across restarts.
+- Display settings now includes a show/hide switch for Command preview in the bottom command bar.
+- The brand row in the sidebar now shows the current version number directly, plus a dev badge on debug builds.
+
+### Improved
+
+- The Shortcuts note on the Control page now links to the official scrcpy shortcuts documentation.
+- Controller bars now dock to the right side of the mirror window by default.
+- The factory default keyboard injection mode is now uhid, which makes the computer keyboard act as a physical keyboard on the device, so you can type Chinese and other characters through the phone's input method. A Chinese input method active on the computer still captures keystrokes, so switch it to English first.
+- Display settings now lists Device card fields first, and its entry uses a distinct icon instead of sharing the Settings gear.
+
+### Fixed
+
+- While an update download is in progress, clicking the overlay or pressing Esc no longer closes the dialog or stops the download; canceling explicitly now confirms that the download was canceled.
+
 ## v2.9.0
 
 ### New
